@@ -435,18 +435,23 @@
             </div>
 
             <!-- 2. Waiting Assignments Log -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900">
-                    <div>
-                        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
-                            <i class="fa-solid fa-clipboard-list text-brand-600 ml-1"></i> سجل حصص الانتظار المكلّفة
-                        </h3>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">يمكنك التعديل أو الحذف أو طباعة إشعار التكليف الفردي لأي حصة.</p>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border-2 border-brand-500/70 dark:border-brand-500/60 shadow-lg shadow-brand-600/10 ring-1 ring-brand-500/15 overflow-hidden">
+                <div class="p-4 border-b border-brand-200 dark:border-brand-800/70 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-l from-brand-50 via-emerald-50/70 to-white dark:from-brand-950/60 dark:via-slate-900 dark:to-slate-900">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-600/25 shrink-0">
+                            <i class="fa-solid fa-clipboard-list text-base"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold text-brand-900 dark:text-brand-200">
+                                سجل حصص الانتظار المكلّفة
+                            </h3>
+                            <p class="text-[11px] font-medium text-brand-800/80 dark:text-slate-300">يمكنك التعديل أو الحذف أو طباعة إشعار التكليف الفردي لأي حصة.</p>
+                        </div>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <select id="wFilterDay" onchange="renderWaitingLog()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer"></select>
-                        <input id="wFilterTeacher" oninput="renderWaitingLog()" type="text" placeholder="تصفية باسم المعلم..." class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 w-44">
-                        <button onclick="printWaitingLogOnly()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer" title="طباعة سجل حصص الانتظار فقط">
+                        <select id="wFilterDay" onchange="renderWaitingLog()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-brand-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer focus:ring-2 focus:ring-brand-500"></select>
+                        <input id="wFilterTeacher" oninput="renderWaitingLog()" type="text" placeholder="تصفية باسم المعلم..." class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-brand-200 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 w-44">
+                        <button onclick="printWaitingLogOnly()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm cursor-pointer" title="طباعة سجل حصص الانتظار فقط">
                             <i class="fa-solid fa-print ml-1"></i> طباعة السجل
                         </button>
                         <button onclick="clearWaitingLogDayPrompt()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold cursor-pointer" title="حذف جميع تكليفات الانتظار لليوم المحدد">
@@ -454,10 +459,10 @@
                         </button>
                     </div>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto bg-emerald-50/20 dark:bg-slate-900">
                     <table class="w-full border-collapse min-w-[820px] text-right">
                         <thead>
-                            <tr class="bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                            <tr class="bg-slate-800 dark:bg-brand-950 text-xs font-extrabold text-white">
                                 <th class="p-3 w-10 text-center">#</th>
                                 <th class="p-3">اليوم والتاريخ</th>
                                 <th class="p-3 text-center">الحصة</th>
@@ -468,7 +473,7 @@
                                 <th class="p-3 text-center w-44">إجراءات</th>
                             </tr>
                         </thead>
-                        <tbody id="waitingLogBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm"></tbody>
+                        <tbody id="waitingLogBody" class="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs sm:text-sm bg-white dark:bg-slate-900"></tbody>
                     </table>
                 </div>
             </div>
@@ -1301,8 +1306,8 @@
                 const p = state.periods.find(x => x.id === w.periodId);
                 const c = state.classes.find(x => x.id === w.classId);
                 return `
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                        <td class="p-3 text-center text-xs font-bold text-slate-400">${i + 1}</td>
+                    <tr class="odd:bg-white even:bg-emerald-50/40 dark:odd:bg-slate-900 dark:even:bg-slate-800/40 hover:bg-brand-50/70 dark:hover:bg-brand-950/30 transition">
+                        <td class="p-3 text-center text-xs font-bold text-slate-500">${i + 1}</td>
                         <td class="p-3">
                             <div class="font-extrabold text-xs">${esc(w.day)}</div>
                             <div class="text-[10px] text-slate-500">${esc(w.date || '')}</div>
@@ -1310,7 +1315,7 @@
                         <td class="p-3 text-center font-bold text-xs">${esc(p?.name || '-')}</td>
                         <td class="p-3 text-center font-bold text-xs">${esc(c?.name || '-')}</td>
                         <td class="p-3 text-xs font-bold text-slate-600 dark:text-slate-300">${esc(w.absentTeacher || '-')}</td>
-                        <td class="p-3 font-extrabold text-xs text-brand-700 dark:text-brand-400">${esc(w.teacher)}</td>
+                        <td class="p-3"><span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-100/80 dark:bg-brand-950/70 text-brand-800 dark:text-brand-300 font-extrabold text-xs">${esc(w.teacher)}</span></td>
                         <td class="p-3 text-xs text-slate-600 dark:text-slate-300">${esc(w.notes || '-')}</td>
                         <td class="p-3 text-center whitespace-nowrap">
                             <div class="inline-flex items-center gap-1">
