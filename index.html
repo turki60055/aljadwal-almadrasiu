@@ -446,6 +446,9 @@
                     <div class="flex items-center gap-2 flex-wrap">
                         <select id="wFilterDay" onchange="renderWaitingLog()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer"></select>
                         <input id="wFilterTeacher" oninput="renderWaitingLog()" type="text" placeholder="تصفية باسم المعلم..." class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 w-44">
+                        <button onclick="printWaitingLogOnly()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer" title="طباعة سجل حصص الانتظار فقط">
+                            <i class="fa-solid fa-print ml-1"></i> طباعة السجل
+                        </button>
                         <button onclick="clearWaitingLogDayPrompt()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold cursor-pointer" title="حذف جميع تكليفات الانتظار لليوم المحدد">
                             <i class="fa-solid fa-trash-can ml-1"></i> حذف السجل
                         </button>
@@ -1956,6 +1959,59 @@
                     <tbody>${freeRows}</tbody>
                 </table>
                 ${assignedSection}
+                ${buildPrintFooter()}
+            </div>`;
+            setTimeout(() => window.print(), 120);
+        }
+
+        function printWaitingLogOnly() {
+            const fDay = document.getElementById('wFilterDay')?.value || 'ALL';
+            const fTea = (document.getElementById('wFilterTeacher')?.value || '').trim().toLowerCase();
+
+            const list = (state.waitingAssignments || []).filter(w => {
+                if (fDay !== 'ALL' && w.day !== fDay) return false;
+                if (fTea && !(w.teacher || '').toLowerCase().includes(fTea) && !(w.absentTeacher || '').toLowerCase().includes(fTea)) return false;
+                return true;
+            });
+
+            if (!list.length) {
+                showToast('لا توجد تكليفات انتظار للطباعة وفق التصفية الحالية', 'err');
+                return;
+            }
+
+            const titleSuffix = fDay === 'ALL' ? 'جميع الأيام' : `يوم ${fDay}`;
+            const rowsHTML = list.map((w, i) => {
+                const p = state.periods.find(x => x.id === w.periodId);
+                const c = state.classes.find(x => x.id === w.classId);
+                return `<tr>
+                    <td>${i + 1}</td>
+                    <td><div class="font-extrabold">${esc(w.day)}</div><div style="font-size:9px">${esc(w.date || '')}</div></td>
+                    <td class="font-extrabold">${esc(p?.name || '-')}</td>
+                    <td class="font-bold">${esc(c?.name || '-')}</td>
+                    <td>${esc(w.absentTeacher || '-')}</td>
+                    <td class="font-extrabold">${esc(w.teacher)}</td>
+                    <td>${esc(w.notes || '-')}</td>
+                    <td style="height:26px"></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('printContainer').innerHTML = `<div class="print-page-break">
+                ${buildOfficialHeader('سجل تكليفات حصص الانتظار - ' + titleSuffix, true)}
+                <table class="print-table text-[10px]">
+                    <thead>
+                        <tr class="bg-slate-200">
+                            <th class="w-8">#</th>
+                            <th class="w-24">اليوم والتاريخ</th>
+                            <th class="w-20">الحصة</th>
+                            <th class="w-24">الفصل</th>
+                            <th class="w-28">المعلم الغائب</th>
+                            <th class="w-32">المعلم المكلّف</th>
+                            <th>المادة / الملاحظات</th>
+                            <th class="w-28">توقيع المعلم بالاستلام</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHTML}</tbody>
+                </table>
                 ${buildPrintFooter()}
             </div>`;
             setTimeout(() => window.print(), 120);
