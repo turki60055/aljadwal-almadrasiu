@@ -60,7 +60,7 @@
         @media print {
             @page {
                 size: A4 landscape;
-                margin: 8mm 10mm;
+                margin: 5mm;
             }
             html, body {
                 background: #ffffff !important;
@@ -87,11 +87,53 @@
             }
             .print-table th, .print-table td {
                 border: 1px solid #1e293b !important;
-                padding: 4px 3px !important;
+                padding: 3px 2px !important;
                 vertical-align: middle !important;
                 text-align: center !important;
                 word-wrap: break-word !important;
             }
+            .master-print-table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                font-size: 7.5px !important;
+            }
+            .master-print-table th,
+            .master-print-table td {
+                border: 1px solid #1e293b !important;
+                padding: 2px 1px !important;
+                vertical-align: middle !important;
+                text-align: center !important;
+            }
+            .master-print-table.vertical-mode td.master-lesson-cell {
+                padding: 4px 1px !important;
+                height: auto !important;
+            }
+            .master-print-table.vertical-mode .vertical-text-wrap {
+                writing-mode: vertical-rl;
+                white-space: nowrap;
+                display: inline-flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                margin: 0 auto;
+                line-height: 1.1;
+                max-height: 120px;
+                overflow: hidden;
+            }
+        }
+        .master-vertical-cell .vertical-text-wrap {
+            writing-mode: vertical-rl;
+            white-space: nowrap;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            margin: 0 auto;
+            line-height: 1.15;
+            padding: 4px 0;
         }
         .print-only { display: none; }
     </style>
@@ -264,6 +306,10 @@
                         <button onclick="setMasterMode('teachers')" id="masterModeTeachersBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">شامل لجميع المعلمين</button>
                     </div>
                     <select id="masterDayFilter" onchange="renderMasterSchedule()" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer"></select>
+                    <select id="masterTextDir" onchange="setMasterTextDir(this.value)" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer" title="اتجاه النص داخل الخلايا">
+                        <option value="vertical">عمودي (أوضح للأسماء والمواد في كامل الأسبوع)</option>
+                        <option value="horizontal">أفقي (مناسب ليوم واحد)</option>
+                    </select>
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap">
                     <button onclick="printMasterSchedule()" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer">
@@ -522,6 +568,7 @@
                 activeClassId: 'c1',
                 activeTeacherName: '',
                 masterMode: 'classes',
+                masterTextDir: 'vertical',
                 settings: {
                     country: 'المملكة العربية السعودية - وزارة التعليم',
                     department: 'الإدارة العامة للتعليم بمنطقة نجران',
@@ -936,6 +983,7 @@
 
         // TAB 2: MASTER SCHEDULE
         function setMasterMode(mode) { state.masterMode = mode; saveState(); renderMasterSchedule(); }
+        function setMasterTextDir(dir) { state.masterTextDir = dir; saveState(); renderMasterSchedule(); }
         function renderMasterSchedule() {
             const isCls = state.masterMode === 'classes';
             document.getElementById('masterModeClassesBtn').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isCls ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300'}`;
@@ -943,37 +991,47 @@
             const daySel = document.getElementById('masterDayFilter');
             const prevDay = daySel.value || 'ALL';
             daySel.innerHTML = `<option value="ALL">جميع أيام الأسبوع</option>` + state.days.map(d => `<option value="${esc(d)}" ${d === prevDay ? 'selected' : ''}>يوم ${esc(d)}</option>`).join('');
+            const dirSel = document.getElementById('masterTextDir');
+            if (dirSel) dirSel.value = state.masterTextDir || (prevDay === 'ALL' ? 'vertical' : 'horizontal');
             document.getElementById('masterScheduleContainer').innerHTML = buildMasterTableHTML(daySel.value || 'ALL', false);
         }
 
         function buildMasterTableHTML(dayFilter = 'ALL', isPrint = false) {
             const daysToShow = dayFilter === 'ALL' ? state.days : [dayFilter];
             const lessonPeriods = state.periods.filter(p => p.type === 'lesson');
+            const isVertical = (state.masterTextDir || (dayFilter === 'ALL' ? 'vertical' : 'horizontal')) === 'vertical';
             const rowsEntities = state.masterMode === 'classes'
                 ? state.classes.map(c => ({ id: c.id, label: c.name, type: 'class' }))
                 : getAllTeacherNames().map(n => ({ id: n, label: n, type: 'teacher' }));
 
             if (!rowsEntities.length) return `<div class="p-8 text-center text-slate-400 font-bold">لا توجد بيانات لعرضها</div>`;
 
-            let html = `<table class="w-full border-collapse ${isPrint ? 'print-table text-[8px]' : 'min-w-[900px] text-[11px]'}"><thead>`;
+            const tableClasses = isPrint
+                ? `master-print-table ${isVertical ? 'vertical-mode' : ''}`
+                : `w-full border-collapse min-w-[900px] text-[11px]`;
+
+            let html = `<table class="${tableClasses}"><thead>`;
             html += `<tr class="${isPrint ? 'bg-slate-200 text-black' : 'bg-slate-800 text-white'}">
-                <th rowspan="2" class="p-1.5 border border-slate-400 font-extrabold w-28">${state.masterMode === 'classes' ? 'الفصل' : 'المعلم'}</th>
+                <th rowspan="2" class="p-1.5 border border-slate-400 font-extrabold ${isPrint ? 'w-16 text-[8px]' : 'w-28'}">${state.masterMode === 'classes' ? 'الفصل' : 'المعلم'}</th>
                 ${daysToShow.map(d => `<th colspan="${lessonPeriods.length}" class="p-1 border border-slate-400 font-extrabold text-center">${esc(d)}</th>`).join('')}
             </tr><tr class="${isPrint ? 'bg-slate-100 text-black' : 'bg-slate-700 text-white'}">
-                ${daysToShow.map(() => lessonPeriods.map((p, i) => `<th class="p-1 border border-slate-400 font-bold text-center">${i + 1}</th>`).join('')).join('')}
+                ${daysToShow.map(() => lessonPeriods.map((p, i) => `<th class="p-0.5 border border-slate-400 font-bold text-center">${i + 1}</th>`).join('')).join('')}
             </tr></thead><tbody>`;
 
             rowsEntities.forEach(ent => {
-                html += `<tr><td class="p-1.5 border border-slate-300 bg-slate-100 dark:bg-slate-800 font-extrabold text-center">${esc(ent.label)}</td>`;
+                html += `<tr><td class="p-1 border border-slate-300 bg-slate-100 dark:bg-slate-800 font-extrabold text-center ${isPrint ? 'text-[8px]' : ''}">${esc(ent.label)}</td>`;
                 daysToShow.forEach(day => {
                     lessonPeriods.forEach(p => {
                         if (ent.type === 'class') {
                             const c = state.timetable[ent.id]?.[day]?.[p.id];
                             if (c?.subject) {
                                 const col = getSubjectColor(c.subject);
-                                html += `<td class="p-1 border border-slate-300 text-center" style="background:${hexRgba(col, 0.14)}"><div class="font-extrabold leading-tight" style="color:${col}">${esc(c.subject)}</div>${c.teacher ? `<div class="text-[9px] text-slate-700">${esc(c.teacher)}</div>` : ''}</td>`;
+                                const inner = isVertical
+                                    ? `<div class="vertical-text-wrap"><div class="font-extrabold" style="color:${col}">${esc(c.subject)}</div>${c.teacher ? `<div class="${isPrint ? 'text-[6.5px]' : 'text-[10px]'} text-slate-700 dark:text-slate-200">${esc(c.teacher)}</div>` : ''}</div>`
+                                    : `<div class="font-extrabold leading-tight" style="color:${col}">${esc(c.subject)}</div>${c.teacher ? `<div class="${isPrint ? 'text-[6.5px]' : 'text-[9px]'} text-slate-700 dark:text-slate-200">${esc(c.teacher)}</div>` : ''}`;
+                                html += `<td class="master-lesson-cell ${isVertical ? 'master-vertical-cell' : ''} p-1 border border-slate-300 text-center" style="background:${hexRgba(col, 0.14)}">${inner}</td>`;
                             } else {
-                                html += `<td class="p-1 border border-slate-300 text-center text-slate-300">-</td>`;
+                                html += `<td class="p-0.5 border border-slate-300 text-center text-slate-300">-</td>`;
                             }
                         } else {
                             const hit = [];
@@ -981,9 +1039,14 @@
                                 const c = state.timetable[cls.id]?.[day]?.[p.id];
                                 if (c?.teacher?.trim() === ent.id) hit.push(`${cls.name}`);
                             });
-                            html += hit.length
-                                ? `<td class="p-1 border border-slate-300 text-center ${hit.length > 1 ? 'bg-rose-100 text-rose-700 font-extrabold' : 'bg-emerald-50 dark:bg-emerald-950/30 font-bold'}">${esc(hit.join(' / '))}</td>`
-                                : `<td class="p-1 border border-slate-300 text-center text-slate-300">-</td>`;
+                            if (hit.length) {
+                                const inner = isVertical
+                                    ? `<div class="vertical-text-wrap"><div class="font-bold">${esc(hit.join(' / '))}</div></div>`
+                                    : esc(hit.join(' / '));
+                                html += `<td class="master-lesson-cell ${isVertical ? 'master-vertical-cell' : ''} p-1 border border-slate-300 text-center ${hit.length > 1 ? 'bg-rose-100 text-rose-700 font-extrabold' : 'bg-emerald-50 dark:bg-emerald-950/30 font-bold'}">${inner}</td>`;
+                            } else {
+                                html += `<td class="p-0.5 border border-slate-300 text-center text-slate-300">-</td>`;
+                            }
                         }
                     });
                 });
