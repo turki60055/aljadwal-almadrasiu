@@ -164,6 +164,10 @@
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                     <span>بيانات تجريبية</span>
                 </button>
+                <button onclick="clearAllDataPrompt()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition cursor-pointer" title="تفريغ ومسح جميع البيانات">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>مسح الكل</span>
+                </button>
                 <button onclick="exportMasterExcel()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition cursor-pointer" title="تصدير الجدول الشامل (كل فصل في ورقة مستقلة)">
                     <i class="fa-solid fa-file-excel"></i>
                     <span class="hidden sm:inline">تصدير Excel</span>
@@ -328,76 +332,222 @@
 
         <!-- TAB 3: WAITING / FREE TEACHERS -->
         <section id="tab-waiting" class="tab-panel hidden space-y-4">
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 flex-wrap">
-                    <label class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
-                        <i class="fa-solid fa-calendar-day text-brand-600 ml-1"></i> اختر اليوم لعرض المعلمين المتاحين (فراغ):
-                    </label>
-                    <select id="waitingDaySelect" onchange="renderWaitingSchedule()" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-bold outline-none cursor-pointer"></select>
+            <!-- Top Toolbar -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-user-clock text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">إدارة وتكليف حصص الانتظار اليومية</h2>
+                        <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">عرض المعلمين المتاحين، التوزيع العادل التلقائي، التعديل والحذف، والطباعة الرسمية.</p>
+                    </div>
                 </div>
-                <button onclick="printWaitingSchedule()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer">
-                    <i class="fa-solid fa-print ml-1"></i> طباعة جدول الانتظار
-                </button>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1">
+                        <label class="text-xs font-bold text-slate-600 dark:text-slate-300">اليوم:</label>
+                        <select id="waitingDaySelect" onchange="renderWaitingSchedule()" class="bg-transparent text-xs sm:text-sm font-extrabold outline-none cursor-pointer"></select>
+                    </div>
+                    <button onclick="autoDistributeWaitingForDay()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition cursor-pointer" title="توزيع حصص الانتظار تلقائياً بعدالة على المعلمين المتاحين">
+                        <i class="fa-solid fa-wand-magic-sparkles ml-1"></i> توزيع عادل تلقائي
+                    </button>
+                    <button onclick="exportWaitingExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition cursor-pointer">
+                        <i class="fa-solid fa-file-excel ml-1"></i> تصدير Excel
+                    </button>
+                    <button onclick="printWaitingSchedule()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <i class="fa-solid fa-print ml-1"></i> طباعة الكشف اليومي
+                    </button>
+                </div>
             </div>
 
-            <div id="waitingContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+            <!-- Waiting Mini Stats Bar -->
+            <div id="waitingStatsBar" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+            <!-- 1. Assignment Form & Fairness Panel (Top Workspace) -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <!-- Assignment Form -->
+                <div id="waitingFormCard" class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 transition-colors">
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <div>
+                            <h3 id="waitingFormTitle" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                                <i class="fa-solid fa-user-plus text-brand-600 ml-1"></i> إضافة تكليف حصة انتظار للمعلم
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">اختر البيانات أدناه أو انقر على أي معلم متاح من الشبكة بالأسفل للتعبئة السريعة.</p>
+                        </div>
+                    </div>
+                    <input type="hidden" id="editWaitingId">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold mb-1">اليوم</label>
+                            <select id="wDay" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">التاريخ الميلادي</label>
+                            <input id="wDate" type="date" onchange="updateWaitingHijriPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                            <p id="wHijriPreview" class="text-[10px] font-bold text-brand-600 mt-0.5"></p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">الحصة</label>
+                            <select id="wPeriod" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">الفصل الدراسي</label>
+                            <select id="wClass" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">المعلم الغائب (اختياري)</label>
+                            <select id="wAbsentTeacher" onchange="syncWaitingTeacherDropdowns()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+                                <option value="">-- اختر المعلم الغائب --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">المعلم المكلّف بالانتظار *</label>
+                            <select id="wTeacher" onchange="updateWaitingTeacherHint()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+                                <option value="">-- اختر المعلم المكلّف --</option>
+                            </select>
+                            <p id="wTeacherHint" class="text-[10px] font-bold text-slate-500 mt-0.5"></p>
+                        </div>
+                        <div class="sm:col-span-2 md:col-span-3">
+                            <label class="block text-xs font-bold mb-1">المادة / الملاحظات والتوجيهات</label>
+                            <input id="wNotes" type="text" placeholder="مثال: متابعة حل الأنشطة، حفظ الهدوء والانضباط، تكليف من الوكيل..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1">
+                        <button onclick="saveWaitingAssignment()" id="wSaveBtn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+                            <i class="fa-solid fa-check ml-1"></i> حفظ تكليف الانتظار
+                        </button>
+                        <button onclick="resetWaitingForm()" id="wCancelBtn" class="hidden px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-xs font-bold transition cursor-pointer">إلغاء التعديل</button>
+                    </div>
+                </div>
+
+                <!-- Fairness Distribution Panel -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col">
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-2.5 mb-3 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
+                                <i class="fa-solid fa-scale-balanced text-amber-500 ml-1"></i> عدالة توزيع الانتظار
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">مرتّب من الأقل نصاباً للأكثر لضمان العدالة.</p>
+                        </div>
+                    </div>
+                    <div id="waitingFairnessList" class="space-y-2.5 max-h-[250px] overflow-y-auto flex-1 pr-1"></div>
+                </div>
+            </div>
+
+            <!-- 2. Waiting Assignments Log -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
+                            <i class="fa-solid fa-clipboard-list text-brand-600 ml-1"></i> سجل حصص الانتظار المكلّفة
+                        </h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">يمكنك التعديل أو الحذف أو طباعة إشعار التكليف الفردي لأي حصة.</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select id="wFilterDay" onchange="renderWaitingLog()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer"></select>
+                        <input id="wFilterTeacher" oninput="renderWaitingLog()" type="text" placeholder="تصفية باسم المعلم..." class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 w-44">
+                        <button onclick="clearWaitingLogDayPrompt()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold cursor-pointer" title="حذف جميع تكليفات الانتظار لليوم المحدد">
+                            <i class="fa-solid fa-trash-can ml-1"></i> حذف السجل
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse min-w-[820px] text-right">
+                        <thead>
+                            <tr class="bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                                <th class="p-3 w-10 text-center">#</th>
+                                <th class="p-3">اليوم والتاريخ</th>
+                                <th class="p-3 text-center">الحصة</th>
+                                <th class="p-3 text-center">الفصل</th>
+                                <th class="p-3">المعلم الغائب</th>
+                                <th class="p-3">المعلم المكلّف</th>
+                                <th class="p-3">المادة / الملاحظات</th>
+                                <th class="p-3 text-center w-44">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="waitingLogBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. Available / Free Teachers Grid -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
+                        <i class="fa-solid fa-users text-emerald-600 ml-1"></i> المعلمون المتاحون (فراغ) حسب الحصص
+                    </h3>
+                    <span class="text-[11px] font-bold text-slate-500">انقر على اسم المعلم لتعبئة نموذج التكليف تلقائياً</span>
+                </div>
+                <div id="waitingContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+            </div>
         </section>
 
         <!-- TAB 4: TEACHERS MANAGEMENT -->
         <section id="tab-teachers" class="tab-panel hidden space-y-4">
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white">إدارة المعلمين والأنصبة الأسبوعية</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">أضف المعلمين يدوياً أو استوردهم من ملف Excel، مع حساب تلقائي للمسند والمتبقي ونسبة التغطية.</p>
-                </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <button onclick="downloadTeachersTemplate()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-bold cursor-pointer">
-                        <i class="fa-solid fa-file-arrow-down text-brand-600 ml-1"></i> تنزيل نموذج Excel فارغ
-                    </button>
-                    <label class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer">
-                        <i class="fa-solid fa-file-import ml-1"></i> استيراد Excel
-                        <input type="file" accept=".xlsx,.xls,.csv" onchange="importTeachersExcel(event)" class="hidden">
-                    </label>
-                    <button onclick="exportTeachersExcel()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer">
-                        <i class="fa-solid fa-file-excel ml-1"></i> تصدير Excel
-                    </button>
-                </div>
-            </div>
-
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <h3 id="teacherFormTitle" class="text-sm font-extrabold mb-3">إضافة معلم جديد</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <input type="hidden" id="editTeacherId">
-                    <input id="tName" type="text" placeholder="اسم المعلم الكامل *" class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500">
-                    <input id="tSpec" list="subjectsDatalistGlobal" type="text" placeholder="التخصص / المادة" class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500">
-                    <input id="tQuota" type="number" min="0" max="45" value="20" placeholder="النصاب الأسبوعي" class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500">
-                    <div class="flex gap-2">
-                        <button onclick="saveTeacherForm()" id="tSaveBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold cursor-pointer">حفظ</button>
-                        <button onclick="resetTeacherForm()" id="tCancelBtn" class="hidden px-3 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold cursor-pointer">إلغاء</button>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">إدارة المعلمين والأنصبة الأسبوعية</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">إضافة يدوية أو عبر ملف Excel (تنزيل نموذج فارغ ثم استيراده).</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button onclick="downloadTeachersTemplate()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold cursor-pointer">
+                            <i class="fa-solid fa-file-arrow-down ml-1"></i> نموذج Excel فارغ
+                        </button>
+                        <label class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold cursor-pointer">
+                            <i class="fa-solid fa-file-import ml-1"></i> استيراد Excel
+                            <input type="file" accept=".xlsx,.xls,.csv" onchange="importTeachersExcel(event)" class="hidden">
+                        </label>
+                        <button onclick="exportTeachersExcel()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-bold cursor-pointer">
+                            <i class="fa-solid fa-file-excel text-emerald-600 ml-1"></i> تصدير Excel
+                        </button>
                     </div>
                 </div>
-            </div>
 
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div class="p-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <input id="teacherSearch" oninput="renderTeachers()" type="text" placeholder="بحث فوري بالاسم أو التخصص..." class="flex-1 max-w-sm px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500">
-                    <span id="teacherCountBadge" class="text-xs font-extrabold text-brand-700 dark:text-brand-400"></span>
+                <!-- Teacher Form -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-3">
+                    <h3 id="teacherFormTitle" class="text-xs font-extrabold text-slate-700 dark:text-slate-200">إضافة معلم جديد</h3>
+                    <input type="hidden" id="editTeacherId">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                        <div>
+                            <label class="block text-[11px] font-bold mb-1">اسم المعلم *</label>
+                            <input id="tName" type="text" placeholder="مثال: أ. خالد العتيبي" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold mb-1">التخصص / المادة</label>
+                            <input id="tSpec" list="subjectsDatalistGlobal" type="text" placeholder="مثال: الرياضيات" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold mb-1">النصاب الأسبوعي</label>
+                            <input id="tQuota" type="number" min="1" max="35" value="20" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div class="flex gap-1.5">
+                            <button id="tSaveBtn" onclick="saveTeacherForm()" class="flex-1 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer">حفظ</button>
+                            <button id="tCancelBtn" onclick="resetTeacherForm()" class="hidden px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold cursor-pointer">إلغاء</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search & Table -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <input id="teacherSearch" oninput="renderTeachers()" type="text" placeholder="ابحث باسم المعلم أو التخصص..." class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-brand-500 w-full sm:w-72">
+                    <span id="teacherCountBadge" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-slate-600 dark:text-slate-300">إجمالي المعلمين: 0</span>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse min-w-[700px] text-right">
                         <thead>
                             <tr class="bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200">
-                                <th class="p-3 w-12 text-center">#</th>
+                                <th class="p-3 w-10 text-center">#</th>
                                 <th class="p-3">اسم المعلم</th>
                                 <th class="p-3">التخصص</th>
                                 <th class="p-3 text-center">النصاب</th>
                                 <th class="p-3 text-center">المسند</th>
                                 <th class="p-3 text-center">المتبقي</th>
-                                <th class="p-3 w-44">نسبة التغطية</th>
+                                <th class="p-3 w-40">نسبة التغطية</th>
                                 <th class="p-3 text-center w-24">إجراءات</th>
                             </tr>
                         </thead>
-                        <tbody id="teachersTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+                        <tbody id="teachersTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm"></tbody>
                     </table>
                 </div>
             </div>
@@ -512,11 +662,15 @@
             <div class="p-5 space-y-3.5">
                 <div>
                     <label class="block text-xs font-bold mb-1">المادة الدراسية</label>
-                    <input id="mSubject" list="subjectsDatalistGlobal" placeholder="اختر أو اكتب المادة..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                    <select id="mSubject" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+                        <option value="">-- اختر المادة الدراسية --</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-xs font-bold mb-1">المعلم</label>
-                    <input id="mTeacher" list="teachersDatalistGlobal" oninput="checkModalConflict()" placeholder="اختر أو اكتب اسم المعلم..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                    <select id="mTeacher" onchange="checkModalConflict()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+                        <option value="">-- اختر المعلم --</option>
+                    </select>
                 </div>
                 <div id="mConflictWarn" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold"></div>
             </div>
@@ -599,7 +753,8 @@
                 teachers: [],
                 subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)),
                 // timetable[classId][dayName][periodId] = { subject, teacher }
-                timetable: {}
+                timetable: {},
+                waitingAssignments: []
             };
         }
 
@@ -611,207 +766,222 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (!raw) return defaultState();
                 const parsed = JSON.parse(raw);
-                return { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
+                return {
+                    ...defaultState(),
+                    ...parsed,
+                    settings: { ...defaultState().settings, ...(parsed.settings || {}) },
+                    waitingAssignments: Array.isArray(parsed.waitingAssignments) ? parsed.waitingAssignments : []
+                };
             } catch {
                 return defaultState();
             }
         }
+
         function saveState() {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             updateKPIs();
             updateDatalists();
         }
-        function uid(p = 'id') { return p + '_' + Math.random().toString(36).slice(2, 9); }
-        function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
-        function hexRgba(hex, a = 0.14) {
-            if (!hex || !hex.startsWith('#')) return `rgba(37,99,235,${a})`;
-            const c = hex.replace('#', '');
-            const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
-            return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+
+        // Core Helpers & Theme
+        function uid(prefix = 'id') {
+            return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        }
+        function esc(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+        function hexRgba(hex, alpha = 0.14) {
+            const h = String(hex || '#2563eb').replace('#', '');
+            if (h.length !== 6) return `rgba(37, 99, 235, ${alpha})`;
+            const r = parseInt(h.slice(0, 2), 16);
+            const g = parseInt(h.slice(2, 4), 16);
+            const b = parseInt(h.slice(4, 6), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
         }
         function getSubjectColor(name) {
-            const f = state.subjects.find(s => s.name === name);
-            return f ? f.color : '#2563eb';
+            const found = (state.subjects || []).find(s => s.name === name);
+            return found ? found.color : '#2563eb';
         }
-        function toHijri(iso) {
-            if (!iso) return '';
+        function toHijri(dateStr) {
+            if (!dateStr) return '';
             try {
-                return new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00'));
-            } catch { return ''; }
+                const d = new Date(dateStr + 'T12:00:00');
+                return new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+            } catch {
+                return '';
+            }
         }
-        function showToast(msg, type = 'ok') {
-            const t = document.getElementById('toast');
-            t.innerHTML = `<i class="fa-solid ${type === 'err' ? 'fa-circle-exclamation text-rose-400' : 'fa-circle-check text-emerald-400'}"></i><span>${esc(msg)}</span>`;
-            t.classList.remove('hidden');
-            clearTimeout(t._tm);
-            t._tm = setTimeout(() => t.classList.add('hidden'), 2600);
-        }
-        function openDialog({ title, message, onConfirm, showCancel = true, showInput = false, inputValue = '' }) {
-            document.getElementById('dTitle').textContent = title;
-            document.getElementById('dMessage').textContent = message;
-            const inp = document.getElementById('dInput');
-            inp.classList.toggle('hidden', !showInput);
-            inp.value = inputValue;
-            document.getElementById('dCancel').classList.toggle('hidden', !showCancel);
-            document.getElementById('dConfirm').onclick = () => {
-                const val = inp.value.trim();
-                closeDialog();
-                if (onConfirm) onConfirm(val);
-            };
-            const el = document.getElementById('customDialog');
-            el.classList.remove('hidden'); el.classList.add('flex');
-            if (showInput) setTimeout(() => inp.focus(), 50);
-        }
-        function closeDialog() {
-            const el = document.getElementById('customDialog');
-            el.classList.add('hidden'); el.classList.remove('flex');
-        }
-
-        function applyTheme() {
-            const dark = state.theme === 'dark';
-            document.documentElement.classList.toggle('dark', dark);
-            document.getElementById('themeIcon').className = dark ? 'fa-solid fa-sun text-xs' : 'fa-solid fa-moon text-xs';
-        }
-        function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); }
-
-        function updateDatalists() {
-            document.getElementById('subjectsDatalistGlobal').innerHTML = state.subjects.map(s => `<option value="${esc(s.name)}">`).join('');
-            document.getElementById('teachersDatalistGlobal').innerHTML = getAllTeacherNames().map(n => `<option value="${esc(n)}">`).join('');
-        }
-
         function getAllTeacherNames() {
             const set = new Set();
-            state.teachers.forEach(t => { if (t.name?.trim()) set.add(t.name.trim()); });
-            Object.values(state.timetable).forEach(clsObj => {
-                Object.values(clsObj || {}).forEach(dayObj => {
-                    Object.values(dayObj || {}).forEach(cell => {
+            (state.teachers || []).forEach(t => { if (t.name?.trim()) set.add(t.name.trim()); });
+            Object.values(state.timetable || {}).forEach(daysObj => {
+                Object.values(daysObj || {}).forEach(periodsObj => {
+                    Object.values(periodsObj || {}).forEach(cell => {
                         if (cell?.teacher?.trim()) set.add(cell.teacher.trim());
                     });
                 });
             });
             return Array.from(set).sort((a, b) => a.localeCompare(b, 'ar'));
         }
-
-        function getTeacherAssignedCount(name) {
-            let c = 0;
-            Object.values(state.timetable).forEach(clsObj => {
-                Object.values(clsObj || {}).forEach(dayObj => {
-                    Object.values(dayObj || {}).forEach(cell => {
-                        if (cell?.teacher?.trim() === name.trim()) c++;
+        function getTeacherAssignedCount(teacherName) {
+            let count = 0;
+            const n = String(teacherName || '').trim();
+            if (!n) return 0;
+            (state.classes || []).forEach(cls => {
+                (state.days || []).forEach(d => {
+                    (state.periods || []).filter(p => p.type === 'lesson').forEach(p => {
+                        if (state.timetable[cls.id]?.[d]?.[p.id]?.teacher?.trim() === n) count++;
                     });
                 });
             });
-            return c;
+            return count;
         }
-
-        function findConflicts() {
-            const map = {};
-            const keys = new Set();
-            const list = [];
-            state.classes.forEach(cls => {
-                state.days.forEach(day => {
-                    state.periods.forEach(p => {
-                        if (p.type !== 'lesson') return;
-                        const c = state.timetable[cls.id]?.[day]?.[p.id];
-                        if (!c?.teacher?.trim()) return;
-                        const k = `${day}|${p.id}|${c.teacher.trim()}`;
-                        if (!map[k]) map[k] = [];
-                        map[k].push({ classId: cls.id, className: cls.name, day, periodId: p.id, periodName: p.name, teacher: c.teacher.trim() });
-                    });
-                });
-            });
-            Object.values(map).forEach(grp => {
-                if (grp.length > 1) {
-                    list.push(grp);
-                    grp.forEach(item => keys.add(`${item.classId}|${item.day}|${item.periodId}`));
-                }
-            });
-            return { list, keys };
+        function applyTheme() {
+            const isDark = state.theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            const icon = document.getElementById('themeIcon');
+            if (icon) icon.className = isDark ? 'fa-solid fa-sun text-xs' : 'fa-solid fa-moon text-xs';
         }
-
+        function toggleTheme() {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+            saveState();
+        }
+        function showToast(msg, type = 'ok') {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.innerHTML = `<i class="fa-solid ${type === 'err' ? 'fa-circle-exclamation text-rose-400' : 'fa-circle-check text-emerald-400'}"></i><span>${esc(msg)}</span>`;
+            el.classList.remove('hidden');
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+        function openDialog({ title = '', message = '', showInput = false, inputValue = '', onConfirm }) {
+            document.getElementById('dTitle').textContent = title;
+            document.getElementById('dMessage').textContent = message;
+            const inp = document.getElementById('dInput');
+            inp.classList.toggle('hidden', !showInput);
+            inp.value = inputValue;
+            const btn = document.getElementById('dConfirm');
+            btn.onclick = () => {
+                const val = showInput ? inp.value.trim() : true;
+                closeDialog();
+                if (onConfirm) onConfirm(val);
+            };
+            const d = document.getElementById('customDialog');
+            d.classList.remove('hidden');
+            d.classList.add('flex');
+            if (showInput) setTimeout(() => inp.focus(), 50);
+        }
+        function closeDialog() {
+            const d = document.getElementById('customDialog');
+            d.classList.add('hidden');
+            d.classList.remove('flex');
+        }
+        function updateDatalists() {
+            const subDl = document.getElementById('subjectsDatalistGlobal');
+            if (subDl) subDl.innerHTML = (state.subjects || []).map(s => `<option value="${esc(s.name)}">`).join('');
+            const teaDl = document.getElementById('teachersDatalistGlobal');
+            if (teaDl) teaDl.innerHTML = getAllTeacherNames().map(n => `<option value="${esc(n)}">`).join('');
+        }
         function updateKPIs() {
-            document.getElementById('statClasses').textContent = state.classes.length;
-            document.getElementById('statTeachers').textContent = getAllTeacherNames().length;
-            let assigned = 0;
-            Object.values(state.timetable).forEach(co => Object.values(co || {}).forEach(do_ => Object.values(do_ || {}).forEach(c => { if (c?.subject) assigned++; })));
-            document.getElementById('statAssigned').textContent = assigned;
-            const { list } = findConflicts();
-            document.getElementById('statConflicts').textContent = list.length;
-            const iconWrap = document.getElementById('statConflictIconWrap');
-            if (list.length > 0) {
-                iconWrap.className = 'w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0 animate-pulse';
-            } else {
-                iconWrap.className = 'w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0';
+            const elCls = document.getElementById('statClasses');
+            const elTea = document.getElementById('statTeachers');
+            const elAss = document.getElementById('statAssigned');
+            const elCon = document.getElementById('statConflicts');
+            const elBadge = document.getElementById('headerSchoolBadge');
+            if (elCls) elCls.textContent = (state.classes || []).length;
+            if (elTea) elTea.textContent = getAllTeacherNames().length;
+            if (elBadge && state.settings?.schoolName) {
+                elBadge.textContent = `${state.settings.schoolName} • ${state.settings.academicYear || ''}`;
             }
-            document.getElementById('headerSchoolBadge').textContent = state.settings.schoolName || 'نظام الجدول المدرسي الاحترافي الشامل';
+            let assigned = 0;
+            let conflicts = 0;
+            const lp = (state.periods || []).filter(p => p.type === 'lesson');
+            (state.days || []).forEach(day => {
+                lp.forEach(p => {
+                    const seen = {};
+                    (state.classes || []).forEach(cls => {
+                        const c = state.timetable[cls.id]?.[day]?.[p.id];
+                        if (c?.subject) assigned++;
+                        const t = c?.teacher?.trim();
+                        if (t) {
+                            if (seen[t]) conflicts++;
+                            seen[t] = true;
+                        }
+                    });
+                });
+            });
+            if (elAss) elAss.textContent = assigned;
+            if (elCon) elCon.textContent = conflicts;
         }
-
         function showConflictDetails() {
-            const { list } = findConflicts();
-            if (!list.length) { showToast('لا توجد تعارضات في الجدول حالياً'); return; }
-            const txt = list.map((g, i) => `${i + 1}. ${g[0].teacher} — ${g[0].day} (${g[0].periodName}): في [${g.map(x => x.className).join(' و ')}]`).join('\n');
-            openDialog({ title: 'التعارضات المكتشفة', message: txt, showCancel: false });
+            const list = [];
+            const lp = (state.periods || []).filter(p => p.type === 'lesson');
+            (state.days || []).forEach(day => {
+                lp.forEach(p => {
+                    const map = {};
+                    (state.classes || []).forEach(cls => {
+                        const t = state.timetable[cls.id]?.[day]?.[p.id]?.teacher?.trim();
+                        if (t) { if (!map[t]) map[t] = []; map[t].push(cls.name); }
+                    });
+                    Object.entries(map).forEach(([t, clss]) => {
+                        if (clss.length > 1) list.push(`${day} - ${p.name}: ${t} (${clss.join('، ')})`);
+                    });
+                });
+            });
+            openDialog({
+                title: list.length ? `تفاصيل التعارضات (${list.length})` : 'لا توجد تعارضات',
+                message: list.length ? list.join('\n') : 'الجدول خالٍ تماماً من أي تعارضات حالياً.'
+            });
         }
-
-        // Tabs
         function switchTab(tab) {
             state.activeTab = tab;
-            saveState();
-            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-            document.getElementById('tab-' + tab).classList.remove('hidden');
-            document.querySelectorAll('.tab-btn').forEach(b => {
-                const act = b.dataset.tab === tab;
-                b.classList.toggle('border-brand-600', act);
-                b.classList.toggle('text-brand-700', act);
-                b.classList.toggle('dark:text-brand-400', act);
-                b.classList.toggle('border-transparent', !act);
-                b.classList.toggle('text-slate-500', !act);
+            document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+            const panel = document.getElementById('tab-' + tab);
+            if (panel) panel.classList.remove('hidden');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const active = btn.dataset.tab === tab;
+                btn.classList.toggle('border-brand-600', active);
+                btn.classList.toggle('text-brand-600', active);
+                btn.classList.toggle('border-transparent', !active);
+                btn.classList.toggle('text-slate-600', !active);
             });
             if (tab === 'single') renderSingle();
-            if (tab === 'master') renderMasterSchedule();
-            if (tab === 'waiting') renderWaitingSchedule();
-            if (tab === 'teachers') renderTeachers();
-            if (tab === 'subjects') renderSubjects();
-            if (tab === 'periods') renderPeriods();
-            if (tab === 'settings') loadSettingsUI();
+            else if (tab === 'master') renderMasterSchedule();
+            else if (tab === 'waiting') renderWaitingSchedule();
+            else if (tab === 'teachers') renderTeachers();
+            else if (tab === 'subjects') renderSubjects();
+            else if (tab === 'periods') renderPeriods();
+            else if (tab === 'settings') loadSettingsUI();
+            saveState();
         }
-
-        // Official Header Builder
-        function buildOfficialHeader(subtitle = '', isPrint = false) {
+        function buildOfficialHeader(title, isPrint = false) {
             const s = state.settings;
-            const logo = s.logo
-                ? `<img src="${s.logo}" class="${isPrint ? 'h-14' : 'h-12'} w-auto mx-auto object-contain">`
-                : `<div class="${isPrint ? 'h-12 w-24' : 'h-11 w-20'} mx-auto rounded-xl border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400">الشعار</div>`;
-            return `
-                <div class="grid grid-cols-3 items-center gap-2 text-center ${isPrint ? 'border-b-2 border-slate-800 pb-2 mb-2' : ''}">
-                    <div class="text-right space-y-0.5 ${isPrint ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-bold">
-                        <div>${esc(s.country)}</div>
-                        <div>${esc(s.department)}</div>
-                        <div class="font-extrabold">مدرسة: ${esc(s.schoolName)}</div>
-                    </div>
-                    <div class="flex flex-col items-center">
-                        ${logo}
-                        ${subtitle ? `<div class="mt-1 px-2.5 py-0.5 rounded-lg ${isPrint ? 'bg-slate-100 border border-slate-500 text-[11px] font-extrabold' : 'bg-brand-600 text-white text-xs font-bold'}">${esc(subtitle)}</div>` : ''}
-                    </div>
-                    <div class="text-left space-y-0.5 ${isPrint ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-bold">
-                        <div>العام: ${esc(s.academicYear)}</div>
-                        <div>${esc(s.semester)}</div>
-                        <div>${esc(s.date)} م | ${esc(toHijri(s.date))}</div>
-                    </div>
+            const hijri = toHijri(s.date);
+            return `<div class="grid grid-cols-3 items-center text-[11px] font-bold ${isPrint ? 'mb-3 pb-2 border-b-2 border-slate-800' : ''}">
+                <div class="text-right space-y-0.5">
+                    <div>${esc(s.country)}</div>
+                    <div>${esc(s.department)}</div>
+                    <div>${esc(s.schoolName)}</div>
                 </div>
-            `;
+                <div class="text-center flex flex-col items-center justify-center">
+                    ${s.logo ? `<img src="${s.logo}" class="h-12 object-contain mb-1" />` : ''}
+                    <div class="text-sm font-extrabold">${esc(title)}</div>
+                </div>
+                <div class="text-left space-y-0.5">
+                    <div>العام الدراسي: ${esc(s.academicYear)}</div>
+                    <div>${esc(s.semester)}</div>
+                    <div>${esc(s.date)} (${esc(hijri)})</div>
+                </div>
+            </div>`;
         }
         function buildPrintFooter() {
             const s = state.settings;
-            return `
-                <div class="grid grid-cols-2 text-center mt-3 pt-2 border-t border-slate-800 text-[11px] font-bold">
-                    <div>الوكيل / المشرف: <span class="font-extrabold">${esc(s.vicePrincipal || '...................')}</span></div>
-                    <div>مدير المدرسة: <span class="font-extrabold">${esc(s.principal || '...................')}</span></div>
-                </div>
-            `;
+            return `<div class="mt-4 pt-2 border-t border-slate-400 grid grid-cols-2 text-xs font-bold">
+                <div class="text-right">وكيل الشؤون التعليمية: ${esc(s.vicePrincipal || '................')}</div>
+                <div class="text-left">مدير المدرسة: ${esc(s.principal || '................')}</div>
+            </div>`;
         }
-
-        // TAB 1: SINGLE CLASS / TEACHER
         function setSingleMode(mode) { state.singleMode = mode; saveState(); renderSingle(); }
         function changeSingleSelection(val) {
             if (state.singleMode === 'class') state.activeClassId = val;
@@ -819,55 +989,30 @@
             saveState(); renderSingle();
         }
         function renderSingle() {
-            const isClass = state.singleMode === 'class';
-            document.getElementById('singleModeClassBtn').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isClass ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300'}`;
-            document.getElementById('singleModeTeacherBtn').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isClass ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300'}`;
-            document.getElementById('singleClassActions').classList.toggle('hidden', !isClass);
-
+            const isCls = state.singleMode === 'class';
+            document.getElementById('singleModeClassBtn').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${isCls ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300'}`;
+            document.getElementById('singleModeTeacherBtn').className = `px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${!isCls ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300'}`;
+            document.getElementById('singleClassActions').classList.toggle('hidden', !isCls);
             const sel = document.getElementById('singleSelect');
-            if (isClass) {
-                if (!state.classes.find(c => c.id === state.activeClassId)) state.activeClassId = state.classes[0]?.id || '';
+            const tbl = document.getElementById('singleScheduleTable');
+            const hdr = document.getElementById('singleHeaderPreview');
+            if (isCls) {
                 sel.innerHTML = state.classes.map(c => `<option value="${c.id}" ${c.id === state.activeClassId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-                const cls = state.classes.find(c => c.id === state.activeClassId);
-                document.getElementById('singleHeaderPreview').innerHTML = buildOfficialHeader(cls ? `جدول الفصل: ${cls.name}` : 'الجدول المدرسي', false);
-                document.getElementById('singleScheduleTable').innerHTML = cls ? buildClassTableHTML(cls.id, true, false) : '';
+                const cls = state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+                if (cls) {
+                    state.activeClassId = cls.id;
+                    hdr.innerHTML = buildOfficialHeader('جدول الفصل: ' + cls.name, false);
+                    tbl.innerHTML = buildClassTableHTML(cls.id, true, false);
+                }
             } else {
                 const teachers = getAllTeacherNames();
-                if (!teachers.includes(state.activeTeacherName)) state.activeTeacherName = teachers[0] || '';
-                sel.innerHTML = teachers.length ? teachers.map(n => `<option value="${esc(n)}" ${n === state.activeTeacherName ? 'selected' : ''}>${esc(n)}</option>`).join('') : `<option value="">لا يوجد معلمون</option>`;
-                const tn = state.activeTeacherName;
-                document.getElementById('singleHeaderPreview').innerHTML = buildOfficialHeader(tn ? `جدول المعلم: ${tn} (${getTeacherAssignedCount(tn)} حصة)` : 'جدول المعلم', false);
-                document.getElementById('singleScheduleTable').innerHTML = tn ? buildTeacherTableHTML(tn, false) : `<tr><td class="p-8 text-center text-slate-400 font-bold">أضف معلمين وحصصاً لعرض الجدول</td></tr>`;
+                if (!state.activeTeacherName && teachers.length) state.activeTeacherName = teachers[0];
+                sel.innerHTML = teachers.map(n => `<option value="${esc(n)}" ${n === state.activeTeacherName ? 'selected' : ''}>${esc(n)}</option>`).join('');
+                hdr.innerHTML = buildOfficialHeader('جدول المعلم: ' + (state.activeTeacherName || '-'), false);
+                tbl.innerHTML = state.activeTeacherName ? buildTeacherTableHTML(state.activeTeacherName, false) : `<tr><td class="p-8 text-center text-slate-400 font-bold">لا يوجد معلمون بعد</td></tr>`;
             }
         }
-
-        function buildClassTableHTML(classId, interactive = false, isPrint = false) {
-            const { keys } = findConflicts();
-            const head = `<tr class="${isPrint ? 'bg-slate-200 text-black' : 'bg-slate-800 text-white'}">
-                <th class="p-2 border border-slate-300 text-xs font-extrabold w-20">اليوم</th>
-                ${state.periods.map(p => `<th class="p-1.5 border border-slate-300 text-[11px] font-extrabold ${p.type === 'break' ? (isPrint ? 'bg-amber-100' : 'bg-amber-600/90 w-14') : ''}"><div>${esc(p.name)}</div><div class="text-[9px] opacity-85 font-medium">${p.start}-${p.end}</div></th>`).join('')}
-            </tr>`;
-            const body = state.days.map(day => `<tr>
-                <td class="p-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 font-extrabold text-xs text-center">${esc(day)}</td>
-                ${state.periods.map(p => {
-                    if (p.type === 'break') return `<td class="border border-amber-200 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-center text-[10px] font-extrabold">${esc(p.name)}</td>`;
-                    const c = state.timetable[classId]?.[day]?.[p.id];
-                    const conflict = keys.has(`${classId}|${day}|${p.id}`);
-                    if (c?.subject) {
-                        const col = getSubjectColor(c.subject);
-                        return `<td ${interactive ? `onclick="openLessonModal('${classId}','${day}','${p.id}')"` : ''} class="p-1.5 border border-slate-200 dark:border-slate-700 text-center ${interactive ? 'cursor-pointer hover:brightness-95' : ''} ${conflict && !isPrint ? 'cell-conflict' : ''}" style="background:${hexRgba(col, 0.13)}; border-right:3px solid ${col};">
-                            <div class="text-xs font-extrabold leading-tight" style="color:${col}">${esc(c.subject)}</div>
-                            ${c.teacher ? `<div class="text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-0.5">${esc(c.teacher)}</div>` : ''}
-                            ${conflict && !isPrint ? `<div class="mt-0.5 inline-block px-1 rounded bg-rose-600 text-white text-[9px] font-bold">تعارض</div>` : ''}
-                        </td>`;
-                    }
-                    return `<td ${interactive ? `onclick="openLessonModal('${classId}','${day}','${p.id}')"` : ''} class="p-2 border border-slate-200 dark:border-slate-700 text-center ${interactive ? 'cursor-pointer hover:bg-brand-50/60 dark:hover:bg-slate-800 text-slate-300' : 'text-slate-300'} text-xs">${interactive ? '<i class="fa-solid fa-plus"></i>' : '-'}</td>`;
-                }).join('')}
-            </tr>`).join('');
-            return `<thead>${head}</thead><tbody>${body}</tbody>`;
-        }
-
-        function buildTeacherTableHTML(teacherName, isPrint = false) {
+        function buildClassTableHTML(classId, interactive = true, isPrint = false) {
             const head = `<tr class="${isPrint ? 'bg-slate-200 text-black' : 'bg-slate-800 text-white'}">
                 <th class="p-2 border border-slate-300 text-xs font-extrabold w-20">اليوم</th>
                 ${state.periods.map(p => `<th class="p-1.5 border border-slate-300 text-[11px] font-extrabold ${p.type === 'break' ? (isPrint ? 'bg-amber-100' : 'bg-amber-600/90 w-14') : ''}"><div>${esc(p.name)}</div><div class="text-[9px] opacity-85 font-medium">${p.start}-${p.end}</div></th>`).join('')}
@@ -876,52 +1021,417 @@
                 <td class="p-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 font-extrabold text-xs text-center">${esc(day)}</td>
                 ${state.periods.map(p => {
                     if (p.type === 'break') return `<td class="border border-amber-200 bg-amber-50 dark:bg-amber-950/40 text-amber-800 text-center text-[10px] font-extrabold">${esc(p.name)}</td>`;
-                    const matches = [];
-                    state.classes.forEach(cls => {
-                        const c = state.timetable[cls.id]?.[day]?.[p.id];
-                        if (c?.teacher?.trim() === teacherName.trim()) matches.push({ clsName: cls.name, subject: c.subject });
-                    });
-                    if (!matches.length) return `<td class="p-2 border border-slate-200 dark:border-slate-700 text-center text-slate-300 text-xs">فراغ</td>`;
-                    return `<td class="p-1 border border-slate-200 dark:border-slate-700 text-center ${matches.length > 1 ? 'bg-rose-100' : ''}">
-                        ${matches.map(m => {
-                            const col = getSubjectColor(m.subject);
-                            return `<div class="rounded p-1 mb-0.5" style="background:${hexRgba(col, 0.14)}; border-right:3px solid ${col}"><div class="text-[11px] font-extrabold" style="color:${col}">${esc(m.subject)}</div><div class="text-[10px] font-bold text-slate-700">${esc(m.clsName)}</div></div>`;
-                        }).join('')}
+                    const c = state.timetable[classId]?.[day]?.[p.id];
+                    const clickAttr = interactive ? `onclick="openLessonModal('${classId}','${esc(day)}','${p.id}')"` : '';
+                    if (!c?.subject) {
+                        return `<td ${clickAttr} class="p-2 border border-slate-200 dark:border-slate-700 text-center text-slate-300 text-xs ${interactive ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800' : ''}">+</td>`;
+                    }
+                    const col = getSubjectColor(c.subject);
+                    let clash = false;
+                    if (c.teacher?.trim()) {
+                        state.classes.forEach(other => {
+                            if (other.id !== classId && state.timetable[other.id]?.[day]?.[p.id]?.teacher?.trim() === c.teacher.trim()) clash = true;
+                        });
+                    }
+                    return `<td ${clickAttr} class="p-1.5 border border-slate-200 dark:border-slate-700 text-center ${interactive ? 'cursor-pointer' : ''} ${clash && !isPrint ? 'cell-conflict' : ''}" style="background:${hexRgba(col, 0.14)}">
+                        <div class="text-[11px] font-extrabold" style="color:${col}">${esc(c.subject)}</div>
+                        ${c.teacher ? `<div class="text-[10px] font-bold text-slate-700 dark:text-slate-200">${esc(c.teacher)}</div>` : ''}
                     </td>`;
                 }).join('')}
             </tr>`).join('');
             return `<thead>${head}</thead><tbody>${body}</tbody>`;
         }
+        // TAB 3: WAITING / FREE TEACHERS & ASSIGNMENTS
+        function getTeacherWaitingCount(teacherName) {
+            if (!teacherName?.trim()) return 0;
+            const n = teacherName.trim();
+            return (state.waitingAssignments || []).filter(w => w.teacher?.trim() === n).length;
+        }
 
-        function openAddClassPrompt() {
+        function updateWaitingHijriPreview() {
+            const d = document.getElementById('wDate')?.value;
+            const el = document.getElementById('wHijriPreview');
+            if (el) el.textContent = d ? 'الموافق هجرياً: ' + toHijri(d) : '';
+        }
+
+        function updateWaitingTeacherHint() {
+            const inp = document.getElementById('wTeacher')?.value.trim();
+            const el = document.getElementById('wTeacherHint');
+            if (!el) return;
+            if (!inp) { el.textContent = ''; return; }
+            const cnt = getTeacherWaitingCount(inp);
+            el.textContent = `إجمالي حصص الانتظار السابقة له: ${cnt} حصة`;
+        }
+
+        function populateWaitingFormDropdowns() {
+            const wDay = document.getElementById('wDay');
+            const wPeriod = document.getElementById('wPeriod');
+            const wClass = document.getElementById('wClass');
+            const wFilterDay = document.getElementById('wFilterDay');
+            const wDate = document.getElementById('wDate');
+            const activeDay = document.getElementById('waitingDaySelect')?.value || state.days[0];
+
+            if (wDay) {
+                const prev = wDay.value || activeDay;
+                wDay.innerHTML = state.days.map(d => `<option value="${esc(d)}" ${d === prev ? 'selected' : ''}>${esc(d)}</option>`).join('');
+            }
+            if (wPeriod) {
+                const prev = wPeriod.value;
+                const lp = state.periods.filter(p => p.type === 'lesson');
+                wPeriod.innerHTML = lp.map(p => `<option value="${p.id}" ${p.id === prev ? 'selected' : ''}>${esc(p.name)} (${p.start}-${p.end})</option>`).join('');
+            }
+            if (wClass) {
+                const prev = wClass.value;
+                wClass.innerHTML = state.classes.map(c => `<option value="${c.id}" ${c.id === prev ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+            }
+            if (wFilterDay) {
+                const prev = wFilterDay.value || 'ALL';
+                wFilterDay.innerHTML = `<option value="ALL">جميع الأيام</option>` +
+                    state.days.map(d => `<option value="${esc(d)}" ${d === prev ? 'selected' : ''}>${esc(d)}</option>`).join('');
+            }
+            if (wDate && !wDate.value) {
+                wDate.value = state.settings.date || new Date().toISOString().split('T')[0];
+                updateWaitingHijriPreview();
+            }
+            syncWaitingTeacherDropdowns();
+        }
+
+        function syncWaitingTeacherDropdowns() {
+            const absentSel = document.getElementById('wAbsentTeacher');
+            const assignedSel = document.getElementById('wTeacher');
+            if (!absentSel || !assignedSel) return;
+
+            const teachers = getAllTeacherNames();
+            const currentAbsent = absentSel.value;
+            const currentAssigned = assignedSel.value;
+
+            absentSel.innerHTML = `<option value="">-- اختر المعلم الغائب (اختياري) --</option>` +
+                teachers.map(n => `<option value="${esc(n)}" ${n === currentAbsent ? 'selected' : ''}>${esc(n)}</option>`).join('');
+
+            const availableForAssign = teachers.filter(n => n !== currentAbsent);
+            const validAssigned = (currentAssigned && currentAssigned !== currentAbsent) ? currentAssigned : '';
+
+            assignedSel.innerHTML = `<option value="">-- اختر المعلم المكلّف --</option>` +
+                availableForAssign.map(n => `<option value="${esc(n)}" ${n === validAssigned ? 'selected' : ''}>${esc(n)} (${getTeacherWaitingCount(n)} انتظار)</option>`).join('');
+
+            assignedSel.value = validAssigned;
+            updateWaitingTeacherHint();
+        }
+
+        function quickAssignWaiting(day, periodId, teacherName) {
+            const wDay = document.getElementById('wDay');
+            const wPeriod = document.getElementById('wPeriod');
+            const wAbsent = document.getElementById('wAbsentTeacher');
+            const wTeacher = document.getElementById('wTeacher');
+
+            populateWaitingFormDropdowns();
+
+            document.getElementById('editWaitingId').value = '';
+            if (wDay) wDay.value = day;
+            if (wPeriod) wPeriod.value = periodId;
+
+            if (wAbsent && wAbsent.value === teacherName) {
+                wAbsent.value = '';
+            }
+            syncWaitingTeacherDropdowns();
+
+            if (wTeacher) {
+                // التأكد من وجود اسم المعلم ضمن خيارات القائمة قبل التحديد
+                const exists = Array.from(wTeacher.options).some(opt => opt.value === teacherName);
+                if (!exists) {
+                    const opt = document.createElement('option');
+                    opt.value = teacherName;
+                    opt.textContent = `${teacherName} (${getTeacherWaitingCount(teacherName)} انتظار)`;
+                    wTeacher.appendChild(opt);
+                }
+                wTeacher.value = teacherName;
+            }
+
+            updateWaitingTeacherHint();
+            showToast(`تم اختيار المعلم (${teacherName}) لتكليف الانتظار`);
+
+            const card = document.getElementById('waitingFormCard');
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.classList.add('border-brand-500');
+                setTimeout(() => card.classList.remove('border-brand-500'), 1400);
+            }
+            document.getElementById('wClass')?.focus();
+        }
+
+        function renderWaitingSchedule() {
+            const daySel = document.getElementById('waitingDaySelect');
+            if (daySel) {
+                const prevDay = daySel.value || state.days[0];
+                daySel.innerHTML = state.days.map(d => `<option value="${esc(d)}" ${d === prevDay ? 'selected' : ''}>${esc(d)}</option>`).join('');
+            }
+            const day = daySel?.value || state.days[0];
+            populateWaitingFormDropdowns();
+
+            const container = document.getElementById('waitingContainer');
+            const statsBar = document.getElementById('waitingStatsBar');
+            if (!container) return;
+            const teachers = getAllTeacherNames();
+            const lp = state.periods.filter(p => p.type === 'lesson');
+
+            const totalAll = (state.waitingAssignments || []).length;
+            const totalDay = (state.waitingAssignments || []).filter(w => w.day === day).length;
+            const activeTeachersCount = new Set((state.waitingAssignments || []).map(w => w.teacher)).size;
+
+            if (statsBar) {
+                statsBar.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-calendar-day"></i></div>
+                        <div><div class="text-[11px] font-bold text-slate-500">تكليفات يوم ${esc(day)}</div><div class="text-lg font-extrabold">${totalDay}</div></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-list-check"></i></div>
+                        <div><div class="text-[11px] font-bold text-slate-500">إجمالي التكليفات</div><div class="text-lg font-extrabold">${totalAll}</div></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-user-check"></i></div>
+                        <div><div class="text-[11px] font-bold text-slate-500">معلمون كُلّفوا بالانتظار</div><div class="text-lg font-extrabold">${activeTeachersCount}</div></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-clock"></i></div>
+                        <div><div class="text-[11px] font-bold text-slate-500">حصص اليوم الدراسي</div><div class="text-lg font-extrabold">${lp.length}</div></div>
+                    </div>
+                `;
+            }
+
+            if (!teachers.length) {
+                container.innerHTML = `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-slate-400 font-bold">لا يوجد معلمون مسجلون حالياً. أضف المعلمين أولاً من تبويب "إدارة المعلمين".</div>`;
+                renderWaitingFairness();
+                renderWaitingLog();
+                return;
+            }
+
+            container.innerHTML = lp.map(p => {
+                const busy = new Set();
+                state.classes.forEach(cls => {
+                    const c = state.timetable[cls.id]?.[day]?.[p.id];
+                    if (c?.teacher?.trim()) busy.add(c.teacher.trim());
+                });
+                const free = teachers
+                    .filter(t => !busy.has(t))
+                    .map(t => ({ name: t, wCount: getTeacherWaitingCount(t) }))
+                    .sort((a, b) => a.wCount - b.wCount || a.name.localeCompare(b.name, 'ar'));
+
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                            <div>
+                                <div class="text-sm font-extrabold text-slate-900 dark:text-white">${esc(p.name)}</div>
+                                <div class="text-[11px] font-bold text-slate-400">${p.start} - ${p.end}</div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${free.length ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-50 text-rose-600'}">
+                                ${free.length} متاح
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${free.length
+                                ? free.map(t => `
+                                    <button type="button" onclick="quickAssignWaiting('${esc(day)}','${p.id}','${esc(t.name)}')"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-xs font-bold transition cursor-pointer">
+                                        <span>${esc(t.name)}</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-[10px] font-extrabold">${t.wCount}</span>
+                                    </button>
+                                `).join('')
+                                : `<span class="text-xs font-bold text-rose-500">لا يوجد معلمون متاحون في هذه الحصة</span>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            renderWaitingFairness();
+            renderWaitingLog();
+        }
+
+        function renderWaitingFairness() {
+            const box = document.getElementById('waitingFairnessList');
+            if (!box) return;
+            const teachers = getAllTeacherNames();
+            if (!teachers.length) {
+                box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6 font-bold">لا توجد بيانات معلمين</div>`;
+                return;
+            }
+            const ranked = teachers
+                .map(name => ({ name, count: getTeacherWaitingCount(name) }))
+                .sort((a, b) => a.count - b.count || a.name.localeCompare(b.name, 'ar'));
+            const max = Math.max(1, ...ranked.map(r => r.count));
+
+            box.innerHTML = ranked.map(r => {
+                const pct = Math.round((r.count / max) * 100);
+                return `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="truncate">${esc(r.name)}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold">${r.count}</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full bg-amber-500 rounded-full" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderWaitingLog() {
+            const tbody = document.getElementById('waitingLogBody');
+            if (!tbody) return;
+            const fDay = document.getElementById('wFilterDay')?.value || 'ALL';
+            const fTea = (document.getElementById('wFilterTeacher')?.value || '').trim().toLowerCase();
+
+            const list = (state.waitingAssignments || []).filter(w => {
+                if (fDay !== 'ALL' && w.day !== fDay) return false;
+                if (fTea && !(w.teacher || '').toLowerCase().includes(fTea) && !(w.absentTeacher || '').toLowerCase().includes(fTea)) return false;
+                return true;
+            });
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-bold">لا توجد تكليفات انتظار مسجلة حالياً.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map((w, i) => {
+                const p = state.periods.find(x => x.id === w.periodId);
+                const c = state.classes.find(x => x.id === w.classId);
+                return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="p-3 text-center text-xs font-bold text-slate-400">${i + 1}</td>
+                        <td class="p-3">
+                            <div class="font-extrabold text-xs">${esc(w.day)}</div>
+                            <div class="text-[10px] text-slate-500">${esc(w.date || '')}</div>
+                        </td>
+                        <td class="p-3 text-center font-bold text-xs">${esc(p?.name || '-')}</td>
+                        <td class="p-3 text-center font-bold text-xs">${esc(c?.name || '-')}</td>
+                        <td class="p-3 text-xs font-bold text-slate-600 dark:text-slate-300">${esc(w.absentTeacher || '-')}</td>
+                        <td class="p-3 font-extrabold text-xs text-brand-700 dark:text-brand-400">${esc(w.teacher)}</td>
+                        <td class="p-3 text-xs text-slate-600 dark:text-slate-300">${esc(w.notes || '-')}</td>
+                        <td class="p-3 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="printWaitingNotice('${w.id}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold cursor-pointer" title="طباعة إشعار التكليف"><i class="fa-solid fa-print"></i></button>
+                                <button onclick="editWaitingAssignment('${w.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-[11px] font-bold cursor-pointer" title="تعديل"><i class="fa-solid fa-pen ml-1"></i>تعديل</button>
+                                <button onclick="deleteWaitingAssignment('${w.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer" title="حذف"><i class="fa-solid fa-trash-can ml-1"></i>حذف</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function saveWaitingAssignment() {
+            const id = document.getElementById('editWaitingId').value;
+            const day = document.getElementById('wDay').value;
+            const date = document.getElementById('wDate').value;
+            const periodId = document.getElementById('wPeriod').value;
+            const classId = document.getElementById('wClass').value;
+            const absentTeacher = document.getElementById('wAbsentTeacher').value.trim();
+            const teacher = document.getElementById('wTeacher').value.trim();
+            const notes = document.getElementById('wNotes').value.trim();
+
+            if (!teacher) {
+                showToast('اختر أو أدخل اسم المعلم المكلّف بالانتظار', 'err');
+                return;
+            }
+            if (!state.waitingAssignments) state.waitingAssignments = [];
+
+            if (id) {
+                const idx = state.waitingAssignments.findIndex(x => x.id === id);
+                if (idx !== -1) {
+                    state.waitingAssignments[idx] = { ...state.waitingAssignments[idx], day, date, periodId, classId, absentTeacher, teacher, notes };
+                }
+                showToast('تم تحديث تكليف الانتظار');
+            } else {
+                state.waitingAssignments.unshift({ id: uid('w'), day, date, periodId, classId, absentTeacher, teacher, notes });
+                showToast('تم حفظ تكليف الانتظار بنجاح');
+            }
+            saveState();
+            resetWaitingForm();
+            renderWaitingSchedule();
+        }
+
+        function resetWaitingForm() {
+            document.getElementById('editWaitingId').value = '';
+            document.getElementById('wAbsentTeacher').value = '';
+            document.getElementById('wTeacher').value = '';
+            document.getElementById('wNotes').value = '';
+            document.getElementById('wTeacherHint').textContent = '';
+            syncWaitingTeacherDropdowns();
+            document.getElementById('waitingFormTitle').innerHTML = `<i class="fa-solid fa-user-plus text-brand-600 ml-1"></i> إضافة تكليف حصة انتظار للمعلم`;
+            document.getElementById('wSaveBtn').innerHTML = `<i class="fa-solid fa-check ml-1"></i> حفظ تكليف الانتظار`;
+            document.getElementById('wCancelBtn').classList.add('hidden');
+            const card = document.getElementById('waitingFormCard');
+            if (card) {
+                card.classList.remove('border-amber-400', 'dark:border-amber-500');
+                card.classList.add('border-slate-200', 'dark:border-slate-800');
+            }
+        }
+
+        function deleteWaitingAssignment(id) {
+            const w = (state.waitingAssignments || []).find(x => x.id === id);
+            if (!w) return;
             openDialog({
-                title: 'إضافة فصل دراسي جديد',
-                message: 'أدخل اسم الفصل أو الشعبة:',
-                showInput: true,
-                inputValue: '',
-                onConfirm: name => {
-                    if (!name) return;
-                    const id = uid('c');
-                    state.classes.push({ id, name });
-                    state.activeClassId = id;
-                    saveState(); renderSingle(); showToast('تمت إضافة الفصل بنجاح');
+                title: 'حذف تكليف الانتظار',
+                message: `هل أنت متأكد من حذف تكليف الانتظار للمعلم (${w.teacher}) يوم ${w.day}؟`,
+                onConfirm: () => {
+                    state.waitingAssignments = (state.waitingAssignments || []).filter(x => x.id !== id);
+                    if (document.getElementById('editWaitingId').value === id) resetWaitingForm();
+                    saveState();
+                    renderWaitingSchedule();
+                    showToast('تم حذف تكليف الانتظار');
                 }
             });
         }
-        function deleteCurrentClass() {
-            if (state.classes.length <= 1) { showToast('يجب الإبقاء على فصل واحد على الأقل', 'err'); return; }
-            const cls = state.classes.find(c => c.id === state.activeClassId);
-            if (!cls) return;
+
+        function clearWaitingLogDayPrompt() {
+            const fDay = document.getElementById('wFilterDay')?.value || 'ALL';
+            const list = state.waitingAssignments || [];
+            if (!list.length) { showToast('السجل فارغ بالفعل', 'err'); return; }
+            const msg = fDay === 'ALL'
+                ? 'هل أنت متأكد من حذف جميع تكليفات الانتظار من السجل؟'
+                : `هل أنت متأكد من حذف جميع تكليفات الانتظار ليوم (${fDay})؟`;
             openDialog({
-                title: 'حذف الفصل',
-                message: `هل أنت متأكد من حذف "${cls.name}"؟`,
+                title: 'حذف سجل الانتظار',
+                message: msg,
                 onConfirm: () => {
-                    state.classes = state.classes.filter(c => c.id !== cls.id);
-                    delete state.timetable[cls.id];
-                    state.activeClassId = state.classes[0]?.id || '';
-                    saveState(); renderSingle(); showToast('تم حذف الفصل');
+                    if (fDay === 'ALL') state.waitingAssignments = [];
+                    else state.waitingAssignments = list.filter(w => w.day !== fDay);
+                    resetWaitingForm();
+                    saveState();
+                    renderWaitingSchedule();
+                    showToast('تم حذف السجل المحدد بنجاح');
                 }
             });
+        }
+
+        function editWaitingAssignment(id) {
+            const w = (state.waitingAssignments || []).find(x => x.id === id);
+            if (!w) return;
+            populateWaitingFormDropdowns();
+            document.getElementById('editWaitingId').value = w.id;
+            document.getElementById('wDay').value = w.day || state.days[0];
+            document.getElementById('wDate').value = w.date || state.settings.date || '';
+            document.getElementById('wPeriod').value = w.periodId || '';
+            document.getElementById('wClass').value = w.classId || '';
+            document.getElementById('wAbsentTeacher').value = w.absentTeacher || '';
+            syncWaitingTeacherDropdowns();
+            document.getElementById('wTeacher').value = w.teacher || '';
+            document.getElementById('wNotes').value = w.notes || '';
+            document.getElementById('waitingFormTitle').innerHTML = `<i class="fa-solid fa-pen text-amber-500 ml-1"></i> تعديل تكليف الانتظار`;
+            document.getElementById('wSaveBtn').innerHTML = `<i class="fa-solid fa-check ml-1"></i> تحديث التكليف`;
+            document.getElementById('wCancelBtn').classList.remove('hidden');
+            const card = document.getElementById('waitingFormCard');
+            if (card) {
+                card.classList.remove('border-slate-200', 'dark:border-slate-800');
+                card.classList.add('border-amber-400', 'dark:border-amber-500');
+            }
+            updateWaitingHijriPreview();
+            updateWaitingTeacherHint();
+            const formEl = document.getElementById('waitingFormTitle');
+            if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('wTeacher').focus();
         }
 
         // Lesson Modal
@@ -931,8 +1441,20 @@
             const p = state.periods.find(x => x.id === periodId);
             document.getElementById('lessonModalSub').textContent = `${cls?.name || ''} | ${day} - ${p?.name || ''}`;
             const cur = state.timetable[classId]?.[day]?.[periodId] || {};
-            document.getElementById('mSubject').value = cur.subject || '';
-            document.getElementById('mTeacher').value = cur.teacher || '';
+
+            const subSel = document.getElementById('mSubject');
+            const teaSel = document.getElementById('mTeacher');
+
+            const subjectsList = (state.subjects || []).map(s => s.name);
+            if (cur.subject && !subjectsList.includes(cur.subject)) subjectsList.push(cur.subject);
+            subSel.innerHTML = `<option value="">-- اختر المادة الدراسية --</option>` +
+                subjectsList.map(name => `<option value="${esc(name)}" ${name === cur.subject ? 'selected' : ''}>${esc(name)}</option>`).join('');
+
+            const teachersList = getAllTeacherNames();
+            if (cur.teacher && !teachersList.includes(cur.teacher)) teachersList.push(cur.teacher);
+            teaSel.innerHTML = `<option value="">-- اختر المعلم --</option>` +
+                teachersList.map(name => `<option value="${esc(name)}" ${name === cur.teacher ? 'selected' : ''}>${esc(name)}</option>`).join('');
+
             checkModalConflict();
             const m = document.getElementById('lessonModal'); m.classList.remove('hidden'); m.classList.add('flex');
         }
@@ -1056,50 +1578,15 @@
             return html;
         }
 
-        // TAB 3: WAITING / FREE TEACHERS
-        function renderWaitingSchedule() {
-            const sel = document.getElementById('waitingDaySelect');
-            const prev = sel.value || state.days[0];
-            sel.innerHTML = state.days.map(d => `<option value="${esc(d)}" ${d === prev ? 'selected' : ''}>يوم ${esc(d)}</option>`).join('');
-            const day = sel.value || state.days[0];
-            const teachers = getAllTeacherNames();
-            const lessonPeriods = state.periods.filter(p => p.type === 'lesson');
-            const container = document.getElementById('waitingContainer');
-
-            if (!teachers.length) {
-                container.innerHTML = `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-8 text-center text-slate-400 font-bold border border-slate-200 dark:border-slate-800">أضف معلمين أولاً لاستخراج جدول حصص الانتظار والفراغ.</div>`;
-                return;
-            }
-            container.innerHTML = lessonPeriods.map(p => {
-                const busy = new Set();
-                state.classes.forEach(cls => {
-                    const c = state.timetable[cls.id]?.[day]?.[p.id];
-                    if (c?.teacher?.trim()) busy.add(c.teacher.trim());
-                });
-                const free = teachers.filter(t => !busy.has(t));
-                return `
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2.5">
-                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                            <div>
-                                <div class="text-sm font-extrabold text-brand-700 dark:text-brand-400">${esc(p.name)}</div>
-                                <div class="text-[11px] text-slate-500 font-bold">${p.start} - ${p.end}</div>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold">${free.length} متاح</span>
-                        </div>
-                        <div class="flex flex-wrap gap-1.5">
-                            ${free.length ? free.map(t => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">${esc(t)}</span>`).join('') : `<span class="text-xs text-rose-500 font-bold">جميع المعلمين مشغولون</span>`}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
         // TAB 4: TEACHERS MANAGEMENT
         function renderTeachers() {
-            const q = (document.getElementById('teacherSearch').value || '').trim().toLowerCase();
-            const list = state.teachers.filter(t => !q || t.name.toLowerCase().includes(q) || (t.spec || '').toLowerCase().includes(q));
-            document.getElementById('teacherCountBadge').textContent = `إجمالي المعلمين: ${state.teachers.length}`;
+            const searchEl = document.getElementById('teacherSearch');
+            const badgeEl = document.getElementById('teacherCountBadge');
             const tbody = document.getElementById('teachersTableBody');
+            if (!tbody) return;
+            const q = (searchEl?.value || '').trim().toLowerCase();
+            const list = state.teachers.filter(t => !q || t.name.toLowerCase().includes(q) || (t.spec || '').toLowerCase().includes(q));
+            if (badgeEl) badgeEl.textContent = `إجمالي المعلمين: ${state.teachers.length}`;
             if (!list.length) {
                 tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-bold">لا يوجد معلمون مسجلون. أضف يدوياً أو استورد من Excel.</td></tr>`;
                 return;
@@ -1356,6 +1843,28 @@
             switchTab(state.activeTab);
             showToast('تم تحميل البيانات التجريبية بنجاح!');
         }
+        function clearAllDataPrompt() {
+            openDialog({
+                title: 'مسح جميع البيانات',
+                message: 'هل أنت متأكد من تفريغ جميع البيانات التجريبية والجدول والمعلمين وسجل حصص الانتظار؟\n(لا يمكن التراجع بعد المسح إلا إذا كنت قد حفظت نسخة احتياطية JSON).',
+                onConfirm: () => {
+                    const keepTheme = state.theme;
+                    const keepSettings = { ...state.settings };
+                    state = defaultState();
+                    state.theme = keepTheme;
+                    state.settings = keepSettings;
+                    state.teachers = [];
+                    state.timetable = {};
+                    state.waitingAssignments = [];
+                    state.activeTeacherName = '';
+                    state.activeClassId = state.classes[0]?.id || 'c1';
+                    saveState();
+                    applyTheme();
+                    switchTab(state.activeTab || 'single');
+                    showToast('تم مسح وتفريغ جميع البيانات بنجاح');
+                }
+            });
+        }
 
         // PRINT FUNCTIONS
         function printCurrentView() {
@@ -1397,13 +1906,117 @@
             const day = document.getElementById('waitingDaySelect')?.value || state.days[0];
             const teachers = getAllTeacherNames();
             const lp = state.periods.filter(p => p.type === 'lesson');
-            const rows = lp.map(p => {
+            const freeRows = lp.map(p => {
                 const busy = new Set();
                 state.classes.forEach(cls => { const c = state.timetable[cls.id]?.[day]?.[p.id]; if (c?.teacher?.trim()) busy.add(c.teacher.trim()); });
                 const free = teachers.filter(t => !busy.has(t));
                 return `<tr><td class="font-extrabold">${esc(p.name)} (${p.start}-${p.end})</td><td>${esc(free.join(' ، ') || 'لا يوجد')}</td><td class="font-bold">${free.length}</td></tr>`;
             }).join('');
-            document.getElementById('printContainer').innerHTML = `<div class="print-page-break">${buildOfficialHeader('جدول حصص الانتظار والفراغ - يوم ' + day, true)}<table class="print-table"><thead><tr class="bg-slate-200"><th class="w-40">الحصة</th><th>المعلمون المتاحون (فراغ)</th><th class="w-20">العدد</th></tr></thead><tbody>${rows}</tbody></table>${buildPrintFooter()}</div>`;
+
+            const assignedDay = (state.waitingAssignments || []).filter(w => w.day === day);
+            const assignedRows = assignedDay.length
+                ? assignedDay.map((w, i) => {
+                    const p = state.periods.find(x => x.id === w.periodId);
+                    const c = state.classes.find(x => x.id === w.classId);
+                    return `<tr>
+                        <td>${i + 1}</td>
+                        <td class="font-extrabold">${esc(p?.name || '-')}</td>
+                        <td class="font-bold">${esc(c?.name || '-')}</td>
+                        <td>${esc(w.absentTeacher || '-')}</td>
+                        <td class="font-extrabold">${esc(w.teacher)}</td>
+                        <td>${esc(w.notes || '-')}</td>
+                        <td style="height:26px"></td>
+                    </tr>`;
+                }).join('')
+                : `<tr><td colspan="7" class="text-slate-500 py-3">لم يتم تسجيل تكليفات انتظار ليوم ${esc(day)} بعد</td></tr>`;
+
+            const assignedSection = `
+                <h3 class="text-xs font-extrabold text-right mt-4 mb-1.5 border-r-4 border-slate-800 pr-2">ثانياً: كشف تكليفات الانتظار اليومية الرسمية (يوم ${esc(day)})</h3>
+                <table class="print-table text-[10px]">
+                    <thead>
+                        <tr class="bg-slate-200">
+                            <th class="w-8">#</th>
+                            <th class="w-20">الحصة</th>
+                            <th class="w-24">الفصل</th>
+                            <th class="w-28">المعلم الغائب</th>
+                            <th class="w-32">المعلم المكلّف</th>
+                            <th>المادة / الملاحظات</th>
+                            <th class="w-28">توقيع المعلم بالاستلام</th>
+                        </tr>
+                    </thead>
+                    <tbody>${assignedRows}</tbody>
+                </table>
+            `;
+
+            document.getElementById('printContainer').innerHTML = `<div class="print-page-break">
+                ${buildOfficialHeader('كشف حصص الانتظار والتكليف اليومي - يوم ' + day, true)}
+                <h3 class="text-xs font-extrabold text-right mb-1.5 border-r-4 border-slate-800 pr-2">أولاً: المعلمون المتاحون (فراغ) حسب الحصص</h3>
+                <table class="print-table text-[10px]">
+                    <thead><tr class="bg-slate-200"><th class="w-40">الحصة</th><th>المعلمون المتاحون (فراغ)</th><th class="w-16">العدد</th></tr></thead>
+                    <tbody>${freeRows}</tbody>
+                </table>
+                ${assignedSection}
+                ${buildPrintFooter()}
+            </div>`;
+            setTimeout(() => window.print(), 120);
+        }
+
+        function printWaitingNotice(id) {
+            const w = (state.waitingAssignments || []).find(x => x.id === id);
+            if (!w) return;
+            const p = state.periods.find(x => x.id === w.periodId);
+            const c = state.classes.find(x => x.id === w.classId);
+            const hijri = toHijri(w.date);
+            const s = state.settings;
+            document.getElementById('printContainer').innerHTML = `
+                <div class="print-page-break" style="max-width:720px;margin:0 auto;border:2px solid #1e293b;padding:18px;border-radius:12px;">
+                    ${buildOfficialHeader('إشعار تكليف بحصة انتظار', true)}
+                    <div style="font-size:13px;line-height:2.1;text-align:right;margin:16px 0;">
+                        <p>المكرم الأستاذ / <strong>${esc(w.teacher)}</strong> &nbsp;&nbsp;&nbsp; وفقه الله</p>
+                        <p>السلام عليكم ورحمة الله وبركاته،، وبعد:</p>
+                        <p>نحيطكم علماً بأنه قد تم تكليفكم بتغطية حصة انتظار وفق البيانات الموضحة أدناه:</p>
+                    </div>
+                    <table class="print-table" style="font-size:12px;margin:14px 0;">
+                        <thead>
+                            <tr class="bg-slate-200">
+                                <th>اليوم</th>
+                                <th>التاريخ</th>
+                                <th>الحصة</th>
+                                <th>الوقت</th>
+                                <th>الفصل</th>
+                                <th>المعلم الغائب</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="font-extrabold">${esc(w.day)}</td>
+                                <td>${esc(w.date || '')}<br><span style="font-size:10px">${esc(hijri)}</span></td>
+                                <td class="font-extrabold">${esc(p?.name || '-')}</td>
+                                <td>${esc(p ? p.start + ' - ' + p.end : '-')}</td>
+                                <td class="font-extrabold">${esc(c?.name || '-')}</td>
+                                <td>${esc(w.absentTeacher || '-')}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div style="border:1px solid #475569;padding:10px;border-radius:8px;font-size:12px;text-align:right;margin:12px 0;">
+                        <strong>المادة / الملاحظات والتوجيهات:</strong> ${esc(w.notes || 'متابعة الطلاب والحفاظ على الهدوء والانضباط داخل الفصل.')}
+                    </div>
+                    <div class="grid grid-cols-3 text-center mt-8 pt-3 text-[11px] font-bold" style="gap:16px;">
+                        <div>
+                            <div style="margin-bottom:26px;">توقيع المعلم المكلّف بالاستلام</div>
+                            <div>....................................</div>
+                        </div>
+                        <div>
+                            <div style="margin-bottom:26px;">وكيل الشؤون التعليمية</div>
+                            <div>${esc(s.vicePrincipal || '....................................')}</div>
+                        </div>
+                        <div>
+                            <div style="margin-bottom:26px;">مدير المدرسة</div>
+                            <div>${esc(s.principal || '....................................')}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
             setTimeout(() => window.print(), 120);
         }
 
