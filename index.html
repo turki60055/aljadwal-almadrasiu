@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام الجدول المدرسي الاحترافي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Tajawal', sans-serif; box-sizing: border-box; }
+    body { background: #f8fafc; color: #0f172a; margin: 0; }
+    .tab-btn.active {
+      background: #0f172a;
+      color: #facc15;
+      border-color: #facc15;
+    }
+    .slot-cell {
+      min-height: 76px;
+      transition: all 0.15s ease;
+    }
+    .slot-cell:hover {
+      background-color: #f1f5f9;
+    }
+    .conflict-cell {
+      background-color: #fef2f2 !important;
+      border: 2px solid #ef4444 !important;
+    }
+    @media print {
+      @page { size: A4 landscape; margin: 8mm; }
+      body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-container { width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: none !important; }
+      table { page-break-inside: avoid; }
+      .slot-cell { min-height: 54px !important; padding: 4px !important; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- الشريط العلوي -->
+  <header class="no-print bg-slate-900 text-white shadow-lg border-b-2 border-amber-400">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center font-extrabold text-xl shadow">ج</div>
+        <div>
+          <h1 class="text-lg font-extrabold leading-tight">نظام الجدول المدرسي الاحترافي</h1>
+          <p class="text-xs text-slate-300">إدارة الحصص، المعلمين، المواد، كشف التعارضات، والطباعة الرسمية A4</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="loadSampleData()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-400 text-slate-900 hover:bg-amber-300 transition">بيانات تجريبية</button>
+        <button onclick="exportJSON()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-700 hover:bg-slate-600 transition">نسخة احتياطية JSON</button>
+        <label class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-700 hover:bg-slate-600 transition cursor-pointer">
+          استعادة JSON
+          <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 transition">طباعة A4</button>
+      </div>
+    </div>
+
+    <!-- التبويبات -->
+    <div class="max-w-7xl mx-auto px-4 pb-2 flex flex-wrap gap-2">
+      <button onclick="switchTab('schedule')" id="tab-schedule" class="tab-btn active px-4 py-1.5 text-sm font-bold rounded-t-lg border-b-2 border-transparent">الجدول المدرسي</button>
+      <button onclick="switchTab('teachers')" id="tab-teachers" class="tab-btn px-4 py-1.5 text-sm font-bold rounded-t-lg border-b-2 border-transparent text-slate-200 hover:text-white">إدارة المعلمين</button>
+      <button onclick="switchTab('subjects')" id="tab-subjects" class="tab-btn px-4 py-1.5 text-sm font-bold rounded-t-lg border-b-2 border-transparent text-slate-200 hover:text-white">المواد والألوان</button>
+      <button onclick="switchTab('periods')" id="tab-periods" class="tab-btn px-4 py-1.5 text-sm font-bold rounded-t-lg border-b-2 border-transparent text-slate-200 hover:text-white">أوقات الحصص</button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn px-4 py-1.5 text-sm font-bold rounded-t-lg border-b-2 border-transparent text-slate-200 hover:text-white">إعدادات المدرسة والترويسة</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+
+    <!-- الترويسة الرسمية للطباعة -->
+    <div id="print-header" class="print-only mb-4 pb-3 border-b-2 border-slate-800">
+      <div class="grid grid-cols-3 items-center text-sm font-bold">
+        <div class="text-right space-y-0.5">
+          <div id="ph-country">المملكة العربية السعودية</div>
+          <div id="ph-ministry">وزارة التعليم</div>
+          <div id="ph-edu">إدارة التعليم</div>
+          <div id="ph-school">المدرسة: ....................</div>
+        </div>
+        <div class="text-center flex flex-col items-center justify-center">
+          <img id="ph-logo" src="" alt="شعار" class="h-14 object-contain mb-1 hidden" />
+          <div class="text-base font-extrabold" id="ph-title">الجدول المدرسي الأسبوعي</div>
+          <div class="text-xs font-normal text-slate-600" id="ph-subtitle"></div>
+        </div>
+        <div class="text-left space-y-0.5">
+          <div id="ph-year">العام الدراسي: 1448هـ</div>
+          <div id="ph-term">الفصل الدراسي: الثاني</div>
+          <div id="ph-hijri">التاريخ الهجري: </div>
+          <div id="ph-greg">الموافق: </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- تبويب الجدول المدرسي -->
+    <section id="view-schedule" class="space-y-4">
+      <div class="no-print bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">الصف / الفصل</label>
+            <select id="class-select" onchange="renderSchedule()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-bold min-w-[160px]"></select>
+          </div>
+          <div class="flex items-end gap-1.5 mt-4">
+            <button onclick="addClassPrompt()" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-700">+ إضافة فصل</button>
+            <button onclick="deleteCurrentClass()" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">حذف الفصل</button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">عرض حسب المعلم (اختياري)</label>
+            <select id="teacher-filter" onchange="renderSchedule()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm min-w-[180px]">
+              <option value="">-- عرض جدول الفصل --</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="conflict-badge" class="hidden px-3 py-1 text-xs font-bold rounded-full bg-rose-100 text-rose-700 border border-rose-300">توجد تعارضات</span>
+          <button onclick="clearCurrentClassSchedule()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">تفريغ جدول الفصل</button>
+        </div>
+      </div>
+
+      <!-- جدول الحصص -->
+      <div class="print-container bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full border-collapse text-center">
+          <thead>
+            <tr id="schedule-thead" class="bg-slate-900 text-white text-sm"></tr>
+          </thead>
+          <tbody id="schedule-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- تذييل الطباعة -->
+      <div class="print-only mt-4 pt-3 border-t border-slate-300 grid grid-cols-2 text-sm font-bold">
+        <div>وكيل الشؤون التعليمية: <span id="pf-deputy">....................</span></div>
+        <div class="text-left">مدير المدرسة: <span id="pf-principal">....................</span></div>
+      </div>
+    </section>
+
+    <!-- تبويب إدارة المعلمين -->
+    <section id="view-teachers" class="hidden space-y-4 no-print">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold">إدارة المعلمين والأنصبة الأسبوعية</h2>
+          <p class="text-xs text-slate-500">يمكنك الإضافة يدوياً أو تنزيل نموذج Excel فارغ وتعبئته ثم استيراده مباشرة.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="downloadTeacherTemplate()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500">تنزيل نموذج Excel فارغ</button>
+          <label class="px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-500 cursor-pointer">
+            استيراد من Excel
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importTeachersExcel(event)" />
+          </label>
+          <button onclick="exportTeachersExcel()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-white hover:bg-slate-700">تصدير Excel</button>
+        </div>
+      </div>
+
+      <!-- نموذج إضافة/تعديل معلم -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم المعلم</label>
+            <input id="t-name" type="text" placeholder="مثال: أ. خالد العتيبي" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">التخصص / المادة</label>
+            <input id="t-subject" type="text" placeholder="مثال: رياضيات" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">النصاب الأسبوعي (حصص)</label>
+            <input id="t-quota" type="number" min="1" max="35" value="18" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div class="flex gap-2">
+            <button onclick="saveTeacher()" class="flex-1 px-4 py-1.5 text-sm font-bold rounded-lg bg-slate-900 text-amber-400 hover:bg-slate-800">حفظ المعلم</button>
+            <button onclick="resetTeacherForm()" class="px-3 py-1.5 text-sm font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">إلغاء</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- بحث + جدول المعلمين -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <input id="teacher-search" oninput="renderTeachers()" type="text" placeholder="ابحث باسم المعلم أو التخصص..." class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm w-full md:w-72" />
+          <div id="teachers-count" class="text-xs font-bold text-slate-600"></div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse text-right">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
+                <th class="p-2.5">#</th>
+                <th class="p-2.5">اسم المعلم</th>
+                <th class="p-2.5">التخصص</th>
+                <th class="p-2.5 text-center">النصاب المطلوب</th>
+                <th class="p-2.5 text-center">المسند فعلياً</th>
+                <th class="p-2.5">نسبة التغطية</th>
+                <th class="p-2.5 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="teachers-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- تبويب المواد والألوان -->
+    <section id="view-subjects" class="hidden space-y-4 no-print">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-base font-extrabold mb-3">إضافة مادة دراسية</h2>
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم المادة</label>
+            <input id="sub-name" type="text" placeholder="مثال: لغتي الخالدة" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">لون التمييز</label>
+            <input id="sub-color" type="color" value="#dbeafe" class="h-9 w-16 rounded border border-slate-300 cursor-pointer" />
+          </div>
+          <button onclick="addSubject()" class="px-4 py-1.5 text-sm font-bold rounded-lg bg-slate-900 text-amber-400 hover:bg-slate-800">+ إضافة مادة</button>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div id="subjects-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- تبويب أوقات الحصص -->
+    <section id="view-periods" class="hidden space-y-4 no-print">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold">إدارة أوقات الحصص والفسحة والصلاة</h2>
+          <p class="text-xs text-slate-500">يمكنك تعديل التسمية أو التوقيت أو إضافة فسحة/صلاة في أي موقع.</p>
+        </div>
+        <button onclick="addPeriod()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-amber-400 hover:bg-slate-800">+ إضافة حصة / استراحة</button>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm border-collapse text-right">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
+              <th class="p-2">#</th>
+              <th class="p-2">المسمى</th>
+              <th class="p-2">الوقت</th>
+              <th class="p-2">النوع</th>
+              <th class="p-2 text-center">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="periods-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- تبويب إعدادات المدرسة -->
+    <section id="view-settings" class="hidden space-y-4 no-print">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <h2 class="text-base font-extrabold">إعدادات المدرسة والترويسة الرسمية</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم المدرسة</label>
+            <input id="set-school" type="text" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">إدارة التعليم</label>
+            <input id="set-edu" type="text" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">العام الدراسي</label>
+            <input id="set-year" type="text" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">الفصل الدراسي</label>
+            <input id="set-term" type="text" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم وكيل الشؤون التعليمية</label>
+            <input id="set-deputy" type="text" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم مدير المدرسة</label>
+            <input id="set-principal" type="text" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">رفع شعار الوزارة / المدرسة (اختياري)</label>
+            <input type="file" accept="image/*" onchange="uploadLogo(event)" class="text-sm" />
+          </div>
+        </div>
+        <div class="pt-2">
+          <button onclick="saveSettings()" class="px-5 py-2 text-sm font-bold rounded-lg bg-slate-900 text-amber-400 hover:bg-slate-800">حفظ الإعدادات</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- نافذة تعديل الحصة -->
+  <div id="slot-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 id="modal-title" class="text-base font-extrabold">تعيين الحصة</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">المادة الدراسية</label>
+          <select id="modal-subject" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">المعلم</label>
+          <select id="modal-teacher" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"></select>
+        </div>
+        <div id="modal-conflict-warning" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>
+      </div>
+      <div class="flex items-center justify-between pt-2">
+        <button onclick="clearSlot()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100">تفريغ الخانة</button>
+        <div class="flex gap-2">
+          <button onclick="closeModal()" class="px-4 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700">إلغاء</button>
+          <button onclick="saveSlot()" class="px-4 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-amber-400 hover:bg-slate-800">حفظ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+    const STORAGE_KEY = 'pro_school_schedule_v2';
+
+    let state = {
+      settings: {
+        school: 'مدرسة ....................',
+        edu: 'الإدارة العامة للتعليم',
+        year: '1448هـ',
+        term: 'الفصل الدراسي الثاني',
+        deputy: '',
+        principal: '',
+        logo: ''
+      },
+      classes: ['أول ثانوي 1', 'أول ثانوي 2'],
+      periods: [
+        { id: 'p1', name: 'الحصة الأولى', time: '07:00 - 07:45', isBreak: false },
+        { id: 'p2', name: 'الحصة الثانية', time: '07:45 - 08:30', isBreak: false },
+        { id: 'p3', name: 'الحصة الثالثة', time: '08:30 - 09:15', isBreak: false },
+        { id: 'b1', name: 'الفسحة', time: '09:15 - 09:40', isBreak: true },
+        { id: 'p4', name: 'الحصة الرابعة', time: '09:40 - 10:25', isBreak: false },
+        { id: 'p5', name: 'الحصة الخامسة', time: '10:25 - 11:10', isBreak: false },
+        { id: 'p6', name: 'الحصة السادسة', time: '11:10 - 11:55', isBreak: false },
+        { id: 'p7', name: 'الحصة السابعة', time: '11:55 - 12:40', isBreak: false }
+      ],
+      subjects: [
+        { id: 's1', name: 'الرياضيات', color: '#dbeafe' },
+        { id: 's2', name: 'لغتي', color: '#dcfce7' },
+        { id: 's3', name: 'العلوم', color: '#fef3c7' },
+        { id: 's4', name: 'اللغة الإنجليزية', color: '#f3e8ff' },
+        { id: 's5', name: 'الدراسات الإسلامية', color: '#ffedd5' },
+        { id: 's6', name: 'المهارات الرقمية', color: '#e0f2fe' }
+      ],
+      teachers: [],
+      schedule: {} // key: `${className}__${day}__${periodId}` => { subjectId, teacherId }
+    };
+
+    let editingTeacherId = null;
+    let activeSlot = null;
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { state = { ...state, ...JSON.parse(saved) }; } catch (e) {}
+      }
+      initUI();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      updatePrintHeader();
+    }
+
+    function initUI() {
+      renderClassSelect();
+      renderTeacherFilter();
+      renderSchedule();
+      renderTeachers();
+      renderSubjects();
+      renderPeriods();
+      fillSettingsForm();
+      updatePrintHeader();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.classList.add('text-slate-200');
+      });
+      const activeBtn = document.getElementById('tab-' + tab);
+      activeBtn.classList.add('active');
+      activeBtn.classList.remove('text-slate-200');
+    }
+
+    function updatePrintHeader() {
+      const s = state.settings;
+      document.getElementById('ph-school').textContent = s.school || 'المدرسة';
+      document.getElementById('ph-edu').textContent = s.edu || 'إدارة التعليم';
+      document.getElementById('ph-year').textContent = 'العام الدراسي: ' + (s.year || '');
+      document.getElementById('ph-term').textContent = 'الفصل: ' + (s.term || '');
+      document.getElementById('pf-deputy').textContent = s.deputy || '....................';
+      document.getElementById('pf-principal').textContent = s.principal || '....................';
+      const logo = document.getElementById('ph-logo');
+      if (s.logo) { logo.src = s.logo; logo.classList.remove('hidden'); }
+      else { logo.classList.add('hidden'); }
+
+      const now = new Date();
+      try {
+        document.getElementById('ph-hijri').textContent = 'التاريخ: ' + new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      } catch (e) {}
+      document.getElementById('ph-greg').textContent = 'الموافق: ' + now.toLocaleDateString('ar-SA');
+    }
+
+    function renderClassSelect() {
+      const sel = document.getElementById('class-select');
+      const prev = sel.value;
+      sel.innerHTML = state.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (state.classes.includes(prev)) sel.value = prev;
+    }
+
+    function renderTeacherFilter() {
+      const sel = document.getElementById('teacher-filter');
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">-- عرض جدول الفصل --</option>` +
+        state.teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+      if (prev) sel.value = prev;
+    }
+
+    function addClassPrompt() {
+      const name = prompt('أدخل اسم الصف / الفصل الجديد (مثال: ثاني ثانوي 1):');
+      if (!name || !name.trim()) return;
+      if (state.classes.includes(name.trim())) return alert('هذا الفصل موجود مسبقاً');
+      state.classes.push(name.trim());
+      saveState();
+      renderClassSelect();
+      document.getElementById('class-select').value = name.trim();
+      renderSchedule();
+    }
+
+    function deleteCurrentClass() {
+      const cls = document.getElementById('class-select').value;
+      if (state.classes.length <= 1) return alert('يجب الإبقاء على فصل واحد على الأقل');
+      if (!confirm(`هل تريد حذف فصل "${cls}" وجدوله؟`)) return;
+      state.classes = state.classes.filter(c => c !== cls);
+      Object.keys(state.schedule).forEach(k => { if (k.startsWith(cls + '__')) delete state.schedule[k]; });
+      saveState();
+      renderClassSelect();
+      renderSchedule();
+    }
+
+    function clearCurrentClassSchedule() {
+      const cls = document.getElementById('class-select').value;
+      if (!confirm(`تفريغ جميع حصص فصل "${cls}"؟`)) return;
+      Object.keys(state.schedule).forEach(k => { if (k.startsWith(cls + '__')) delete state.schedule[k]; });
+      saveState();
+      renderSchedule();
+    }
+
+    function hasConflict(day, periodId, teacherId, excludeClass) {
+      if (!teacherId) return null;
+      for (const cls of state.classes) {
+        if (cls === excludeClass) continue;
+        const entry = state.schedule[`${cls}__${day}__${periodId}`];
+        if (entry && entry.teacherId === teacherId) return cls;
+      }
+      return null;
+    }
+
+    function renderSchedule() {
+      const cls = document.getElementById('class-select').value;
+      const filterTeacherId = document.getElementById('teacher-filter').value;
+      const thead = document.getElementById('schedule-thead');
+      const tbody = document.getElementById('schedule-tbody');
+
+      const subtitle = document.getElementById('ph-subtitle');
+      if (filterTeacherId) {
+        const t = state.teachers.find(x => x.id === filterTeacherId);
+        subtitle.textContent = t ? `جدول المعلم: ${t.name}` : '';
+      } else {
+        subtitle.textContent = `الفصل: ${cls}`;
+      }
+
+      thead.innerHTML = `<th class="p-2.5 border border-slate-700 w-24">اليوم</th>` +
+        state.periods.map(p => `
+          <th class="p-2 border border-slate-700 ${p.isBreak ? 'bg-amber-500 text-slate-900 w-20' : ''}">
+            <div class="font-extrabold text-xs md:text-sm">${p.name}</div>
+            <div class="text-[11px] opacity-85 font-normal">${p.time}</div>
+          </th>
+        `).join('');
+
+      let anyConflict = false;
+      tbody.innerHTML = DAYS.map(day => {
+        const cells = state.periods.map(p => {
+          if (p.isBreak) {
+            return `<td class="border border-slate-200 bg-amber-50 text-amber-800 text-xs font-bold">${p.name}</td>`;
+          }
+
+          if (filterTeacherId) {
+            let found = null;
+            for (const c of state.classes) {
+              const e = state.schedule[`${c}__${day}__${p.id}`];
+              if (e && e.teacherId === filterTeacherId) { found = { cls: c, ...e }; break; }
+            }
+            if (!found) return `<td class="slot-cell border border-slate-200 p-2 text-slate-300 text-xs">—</td>`;
+            const sub = state.subjects.find(s => s.id === found.subjectId);
+            return `
+              <td class="slot-cell border border-slate-200 p-2" style="background:${sub?.color || '#f1f5f9'}">
+                <div class="font-extrabold text-xs text-slate-900">${sub?.name || ''}</div>
+                <div class="text-[11px] text-slate-700 mt-0.5">${found.cls}</div>
+              </td>
+            `;
+          }
+
+          const key = `${cls}__${day}__${p.id}`;
+          const entry = state.schedule[key];
+          const sub = entry ? state.subjects.find(s => s.id === entry.subjectId) : null;
+          const tea = entry ? state.teachers.find(t => t.id === entry.teacherId) : null;
+          const conflictCls = entry ? hasConflict(day, p.id, entry.teacherId, cls) : null;
+          if (conflictCls) anyConflict = true;
+
+          return `
+            <td onclick="openSlotModal('${day}','${p.id}')"
+                class="slot-cell border border-slate-200 p-2 cursor-pointer ${conflictCls ? 'conflict-cell' : ''}"
+                style="${!conflictCls && sub ? 'background:' + sub.color : ''}">
+              ${entry ? `
+                <div class="font-extrabold text-xs md:text-sm text-slate-900">${sub?.name || 'مادة'}</div>
+                <div class="text-[11px] text-slate-700 mt-0.5">${tea?.name || ''}</div>
+                ${conflictCls ? `<div class="text-[10px] text-rose-700 font-bold mt-0.5">تعارض مع ${conflictCls}</div>` : ''}
+              ` : `<div class="text-slate-300 text-xs">+</div>`}
+            </td>
+          `;
+        }).join('');
+        return `<tr><td class="border border-slate-300 bg-slate-100 font-extrabold text-sm p-2">${day}</td>${cells}</tr>`;
+      }).join('');
+
+      document.getElementById('conflict-badge').classList.toggle('hidden', !anyConflict);
+    }
+
+    function openSlotModal(day, periodId) {
+      const cls = document.getElementById('class-select').value;
+      activeSlot = { cls, day, periodId };
+      const p = state.periods.find(x => x.id === periodId);
+      document.getElementById('modal-title').textContent = `${cls} | ${day} - ${p?.name || ''}`;
+
+      const subSel = document.getElementById('modal-subject');
+      subSel.innerHTML = `<option value="">-- اختر المادة --</option>` +
+        state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+      const teaSel = document.getElementById('modal-teacher');
+      teaSel.innerHTML = `<option value="">-- بدون معلم --</option>` +
+        state.teachers.map(t => `<option value="${t.id}">${t.name} (${t.subject || ''})</option>`).join('');
+
+      const existing = state.schedule[`${cls}__${day}__${periodId}`];
+      subSel.value = existing?.subjectId || '';
+      teaSel.value = existing?.teacherId || '';
+      checkModalConflict();
+      teaSel.onchange = checkModalConflict;
+
+      const modal = document.getElementById('slot-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function checkModalConflict() {
+      const warn = document.getElementById('modal-conflict-warning');
+      const teacherId = document.getElementById('modal-teacher').value;
+      const conflictCls = hasConflict(activeSlot.day, activeSlot.periodId, teacherId, activeSlot.cls);
+      if (conflictCls) {
+        warn.textContent = `تنبيه: هذا المعلم لديه حصة في نفس الوقت مع فصل "${conflictCls}"!`;
+        warn.classList.remove('hidden');
+      } else {
+        warn.classList.add('hidden');
+      }
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('slot-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeSlot = null;
+    }
+
+    function saveSlot() {
+      if (!activeSlot) return;
+      const subjectId = document.getElementById('modal-subject').value;
+      const teacherId = document.getElementById('modal-teacher').value;
+      const key = `${activeSlot.cls}__${activeSlot.day}__${activeSlot.periodId}`;
+      if (!subjectId) { delete state.schedule[key]; }
+      else { state.schedule[key] = { subjectId, teacherId }; }
+      saveState();
+      renderSchedule();
+      renderTeachers();
+      closeModal();
+    }
+
+    function clearSlot() {
+      if (!activeSlot) return;
+      delete state.schedule[`${activeSlot.cls}__${activeSlot.day}__${activeSlot.periodId}`];
+      saveState();
+      renderSchedule();
+      renderTeachers();
+      closeModal();
+    }
+
+    // إدارة المعلمين
+    function getTeacherAssignedCount(id) {
+      return Object.values(state.schedule).filter(e => e.teacherId === id).length;
+    }
+
+    function saveTeacher() {
+      const name = document.getElementById('t-name').value.trim();
+      const subject = document.getElementById('t-subject').value.trim();
+      const quota = parseInt(document.getElementById('t-quota').value, 10) || 18;
+      if (!name) return alert('الرجاء إدخال اسم المعلم');
+
+      if (editingTeacherId) {
+        const t = state.teachers.find(x => x.id === editingTeacherId);
+        if (t) { t.name = name; t.subject = subject; t.quota = quota; }
+      } else {
+        state.teachers.push({ id: 't_' + Date.now() + Math.random().toString(36).slice(2, 6), name, subject, quota });
+      }
+      resetTeacherForm();
+      saveState();
+      renderTeachers();
+      renderTeacherFilter();
+      renderSchedule();
+    }
+
+    function editTeacher(id) {
+      const t = state.teachers.find(x => x.id === id);
+      if (!t) return;
+      editingTeacherId = id;
+      document.getElementById('t-name').value = t.name;
+      document.getElementById('t-subject').value = t.subject || '';
+      document.getElementById('t-quota').value = t.quota || 18;
+    }
+
+    function deleteTeacher(id) {
+      if (!confirm('حذف المعلم من القائمة؟')) return;
+      state.teachers = state.teachers.filter(t => t.id !== id);
+      Object.values(state.schedule).forEach(e => { if (e.teacherId === id) e.teacherId = ''; });
+      saveState();
+      renderTeachers();
+      renderTeacherFilter();
+      renderSchedule();
+    }
+
+    function resetTeacherForm() {
+      editingTeacherId = null;
+      document.getElementById('t-name').value = '';
+      document.getElementById('t-subject').value = '';
+      document.getElementById('t-quota').value = 18;
+    }
+
+    function renderTeachers() {
+      const q = (document.getElementById('teacher-search')?.value || '').trim().toLowerCase();
+      const filtered = state.teachers.filter(t =>
+        t.name.toLowerCase().includes(q) || (t.subject || '').toLowerCase().includes(q)
+      );
+      document.getElementById('teachers-count').textContent = `إجمالي المعلمين: ${state.teachers.length}`;
+      const tbody = document.getElementById('teachers-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">لا يوجد معلمون مضافون حالياً</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.map((t, i) => {
+        const assigned = getTeacherAssignedCount(t.id);
+        const pct = Math.min(100, Math.round((assigned / (t.quota || 1)) * 100));
+        return `
+          <tr class="border-b border-slate-100 hover:bg-slate-50">
+            <td class="p-2.5">${i + 1}</td>
+            <td class="p-2.5 font-bold">${t.name}</td>
+            <td class="p-2.5 text-slate-600">${t.subject || '—'}</td>
+            <td class="p-2.5 text-center font-bold">${t.quota}</td>
+            <td class="p-2.5 text-center font-bold ${assigned > t.quota ? 'text-rose-600' : 'text-emerald-700'}">${assigned}</td>
+            <td class="p-2.5 w-36">
+              <div class="w-full bg-slate-200 rounded-full h-2">
+                <div class="${assigned > t.quota ? 'bg-rose-500' : 'bg-emerald-500'} h-2 rounded-full" style="width:${pct}%"></div>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${pct}%</div>
+            </td>
+            <td class="p-2.5 text-center space-x-1 space-x-reverse">
+              <button onclick="editTeacher('${t.id}')" class="px-2 py-1 text-xs rounded bg-amber-100 text-amber-800 font-bold">تعديل</button>
+              <button onclick="deleteTeacher('${t.id}')" class="px-2 py-1 text-xs rounded bg-rose-100 text-rose-700 font-bold">حذف</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function downloadTeacherTemplate() {
+      const ws = XLSX.utils.aoa_to_sheet([
+        ['اسم المعلم', 'التخصص', 'النصاب الأسبوعي'],
+        ['أ. محمد أحمد', 'الرياضيات', 18],
+        ['أ. سعد العتيبي', 'لغتي', 16]
+      ]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'المعلمين');
+      XLSX.writeFile(wb, 'نموذج_المعلمين.xlsx');
+    }
+
+    function exportTeachersExcel() {
+      const rows = [['اسم المعلم', 'التخصص', 'النصاب الأسبوعي', 'المسند فعلياً']];
+      state.teachers.forEach(t => rows.push([t.name, t.subject || '', t.quota, getTeacherAssignedCount(t.id)]));
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'المعلمين');
+      XLSX.writeFile(wb, 'قائمة_المعلمين.xlsx');
+    }
+
+    function importTeachersExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        let added = 0;
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || !r[0]) continue;
+          state.teachers.push({
+            id: 't_' + Date.now() + '_' + i,
+            name: String(r[0]).trim(),
+            subject: r[1] ? String(r[1]).trim() : '',
+            quota: parseInt(r[2], 10) || 18
+          });
+          added++;
+        }
+        saveState();
+        renderTeachers();
+        renderTeacherFilter();
+        alert(`تم استيراد ${added} معلم بنجاح.`);
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // المواد
+    function addSubject() {
+      const name = document.getElementById('sub-name').value.trim();
+      const color = document.getElementById('sub-color').value;
+      if (!name) return;
+      state.subjects.push({ id: 's_' + Date.now(), name, color });
+      document.getElementById('sub-name').value = '';
+      saveState();
+      renderSubjects();
+    }
+
+    function deleteSubject(id) {
+      state.subjects = state.subjects.filter(s => s.id !== id);
+      saveState();
+      renderSubjects();
+      renderSchedule();
+    }
+
+    function renderSubjects() {
+      document.getElementById('subjects-list').innerHTML = state.subjects.map(s => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between" style="background:${s.color}">
+          <span class="font-bold text-sm text-slate-900">${s.name}</span>
+          <button onclick="deleteSubject('${s.id}')" class="text-rose-700 font-bold text-xs bg-white/70 px-2 py-0.5 rounded">حذف</button>
+        </div>
+      `).join('');
+    }
+
+    // أوقات الحصص
+    function addPeriod() {
+      state.periods.push({ id: 'p_' + Date.now(), name: 'حصة جديدة', time: '00:00 - 00:00', isBreak: false });
+      saveState();
+      renderPeriods();
+      renderSchedule();
+    }
+
+    function updatePeriod(idx, field, val) {
+      state.periods[idx][field] = val;
+      saveState();
+      renderSchedule();
+    }
+
+    function deletePeriod(idx) {
+      state.periods.splice(idx, 1);
+      saveState();
+      renderPeriods();
+      renderSchedule();
+    }
+
+    function renderPeriods() {
+      document.getElementById('periods-tbody').innerHTML = state.periods.map((p, i) => `
+        <tr class="border-b border-slate-100">
+          <td class="p-2">${i + 1}</td>
+          <td class="p-2"><input value="${p.name}" onchange="updatePeriod(${i},'name',this.value)" class="px-2 py-1 border rounded text-sm w-40" /></td>
+          <td class="p-2"><input value="${p.time}" onchange="updatePeriod(${i},'time',this.value)" class="px-2 py-1 border rounded text-sm w-40" /></td>
+          <td class="p-2">
+            <select onchange="updatePeriod(${i},'isBreak',this.value==='true')" class="px-2 py-1 border rounded text-sm">
+              <option value="false" ${!p.isBreak ? 'selected' : ''}>حصة دراسية</option>
+              <option value="true" ${p.isBreak ? 'selected' : ''}>فسحة / صلاة</option>
+            </select>
+          </td>
+          <td class="p-2 text-center"><button onclick="deletePeriod(${i})" class="px-2 py-1 text-xs rounded bg-rose-100 text-rose-700 font-bold">حذف</button></td>
+        </tr>
+      `).join('');
+    }
+
+    // الإعدادات
+    function fillSettingsForm() {
+      const s = state.settings;
+      document.getElementById('set-school').value = s.school || '';
+      document.getElementById('set-edu').value = s.edu || '';
+      document.getElementById('set-year').value = s.year || '';
+      document.getElementById('set-term').value = s.term || '';
+      document.getElementById('set-deputy').value = s.deputy || '';
+      document.getElementById('set-principal').value = s.principal || '';
+    }
+
+    function saveSettings() {
+      state.settings.school = document.getElementById('set-school').value.trim();
+      state.settings.edu = document.getElementById('set-edu').value.trim();
+      state.settings.year = document.getElementById('set-year').value.trim();
+      state.settings.term = document.getElementById('set-term').value.trim();
+      state.settings.deputy = document.getElementById('set-deputy').value.trim();
+      state.settings.principal = document.getElementById('set-principal').value.trim();
+      saveState();
+      alert('تم حفظ إعدادات المدرسة والترويسة بنجاح');
+    }
+
+    function uploadLogo(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        state.settings.logo = e.target.result;
+        saveState();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // نسخ احتياطي واستعادة JSON
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'school-schedule-backup.json';
+      a.click();
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          state = JSON.parse(e.target.result);
+          saveState();
+          initUI();
+          alert('تمت استعادة البيانات بنجاح');
+        } catch (err) {
+          alert('ملف غير صالح');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function loadSampleData() {
+      state.teachers = [
+        { id: 't1', name: 'أ. خالد العتيبي', subject: 'الرياضيات', quota: 18 },
+        { id: 't2', name: 'أ. عبدالله القحطاني', subject: 'لغتي', quota: 16 },
+        { id: 't3', name: 'أ. فهد الدوسري', subject: 'العلوم', quota: 18 },
+        { id: 't4', name: 'أ. سلمان الشمري', subject: 'اللغة الإنجليزية', quota: 16 }
+      ];
+      state.schedule = {
+        'أول ثانوي 1__الأحد__p1': { subjectId: 's1', teacherId: 't1' },
+        'أول ثانوي 1__الأحد__p2': { subjectId: 's2', teacherId: 't2' },
+        'أول ثانوي 1__الأحد__p3': { subjectId: 's3', teacherId: 't3' },
+        'أول ثانوي 1__الاثنين__p1': { subjectId: 's4', teacherId: 't4' },
+        'أول ثانوي 2__الأحد__p2': { subjectId: 's1', teacherId: 't1' }
+      };
+      saveState();
+      initUI();
+    }
+
+    loadState();
+  </script>
+</body>
+</html>
