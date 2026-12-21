@@ -1995,9 +1995,9 @@
                 </tr>`;
             }).join('');
 
-            document.getElementById('printContainer').innerHTML = `<div class="print-page-break">
+            document.getElementById('printContainer').innerHTML = `<div class="print-page-break" style="padding: 12mm 16mm; max-width: 100%; box-sizing: border-box;">
                 ${buildOfficialHeader('سجل تكليفات حصص الانتظار - ' + titleSuffix, true)}
-                <table class="print-table text-[10px]">
+                <table class="print-table text-[10px]" style="margin-top: 10px; margin-bottom: 14px;">
                     <thead>
                         <tr class="bg-slate-200">
                             <th class="w-8">#</th>
